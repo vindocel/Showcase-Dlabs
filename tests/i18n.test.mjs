@@ -46,7 +46,7 @@ test('invalid translation placeholders fail the publication check',async()=>{
   }finally{await rm(directory,{recursive:true,force:true});}
 });
 test('UI keys, accessibility attributes and data references all exist in the English fallback',async()=>{
-  for(const file of ['index.html','dimensional-flux-miner.html','guia.html','app.js','guide.js','assembly-guide.js','viewer.js','guide-interactions.js','project-info-ui.js','assets.js','guide-data.js','guide-references.js']){
+  for(const file of ['index.html','dfm.html','dfm-guia.html','app.js','guide.js','assembly-guide.js','viewer.js','guide-interactions.js','project-info-ui.js','assets.js','guide-data.js','guide-references.js']){
     const text=await readFile(new URL(file,root),'utf8');
     const matches=[...text.matchAll(/\bt\(['"]([^'"]+)['"]/g),...text.matchAll(/i18n:([\w.:-]+?)(?:-->|["'])/g),...text.matchAll(/data-i18n(?:-[\w-]+)?="([\w.:-]+)"/g)];
     for(const match of matches)assert.ok(Object.hasOwn(en.messages,match[1]),`${file}: ${match[1]}`);

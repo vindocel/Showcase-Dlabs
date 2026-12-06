@@ -4,11 +4,11 @@
 
 Os menus **Explore os mods** e **Guia completo** exibem o Dimensional Flux antes do Dimensional Flux Miner. Os menus abrem com o cursor, toque ou teclado. O idioma acompanha os links.
 
-A página inicial (`index.html`) apresenta os 9 modelos de blocos e do configurador 3D do Dimensional Flux, com modelos reais e animações. `dimensional-flux-guia.html` reúne os 12 capítulos do guia do Dimensional Flux, com busca, receitas, a tabela da bateria e dicas de itens; seus dados ficam em `dimensional-flux-guide-data.js`. Cada bloco do catálogo leva ao capítulo correspondente.
+A página inicial (`index.html`) apresenta os 9 modelos de blocos e do configurador 3D do Dimensional Flux, com modelos reais e animações. `df-guia.html` reúne os 12 capítulos do guia do Dimensional Flux, com busca, receitas, a tabela da bateria e dicas de itens; seus dados ficam em `dimensional-flux-guide-data.js`. Cada bloco do catálogo leva ao capítulo correspondente.
 
 O Dimensional Flux usa os projetos CurseForge `1785520` e Modrinth `ufMZiRnE`. Contagens indisponíveis aparecem como `—`, com caches separados dos dados do Miner. A indisponibilidade de páginas ainda não públicas não impede o uso da vitrine.
 
-`dimensional-flux-miner.html` apresenta o Miner, o catálogo de blocos, as máquinas e os links de download. `guia.html` reúne os 12 capítulos do guia, com busca, receitas, materiais, tabelas e montagem da mineradora.
+`dfm.html` apresenta o Miner, o catálogo de blocos, as máquinas e os links de download. `dfm-guia.html` reúne os 12 capítulos do guia, com busca, receitas, materiais, tabelas e montagem da mineradora.
 
 ## Catálogo 3D
 
@@ -54,7 +54,7 @@ Os textos estão em `i18n/*.json`. O inglês é o idioma padrão; a escolha do v
 
 ## Dados do projeto e downloads
 
-A versão Minecraft é atualizada pelo CFWidget para o projeto CurseForge 1733017. O contador soma os downloads disponíveis do CurseForge e do Modrinth, projeto vTLvFHBt. Se uma plataforma não fornecer dados, a outra continua funcionando. O cache do navegador e o retrato local preservam os dados disponíveis durante falhas de conexão.
+A versão Minecraft é atualizada via Curse Tools ou CFWidget para o projeto CurseForge 1733017. O contador soma os downloads disponíveis do CurseForge e do Modrinth, projeto vTLvFHBt. Se uma plataforma não fornecer dados, a outra continua funcionando. O cache do navegador e o retrato local preservam os dados disponíveis durante falhas de conexão.
 
 O contador leva aos botões de download no fim da página. Cada botão abre a página do mod na respectiva plataforma.
 

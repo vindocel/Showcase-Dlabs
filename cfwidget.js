@@ -31,6 +31,23 @@
       latestFile: latest ? { id: latest.id, name: latest.display || latest.name || '', publishedAt: latest.uploaded_at || null, releaseType: latest.type || null } : null,
     };
   }
+  function normalizeCurseTools(response, expectedId) {
+    const project = response?.data;
+    if (project?.id !== expectedId) throw new Error('Unexpected CurseForge project.');
+    const releaseTypes = { 1: 'release', 2: 'beta', 3: 'alpha' };
+    const files = (Array.isArray(project.latestFiles) ? project.latestFiles : [])
+      .filter(file => file?.modId === expectedId && file.isAvailable !== false && !file.isServerPack)
+      .map(file => ({
+        id: file.id, display: file.displayName, name: file.fileName, versions: file.gameVersions,
+        uploaded_at: file.fileDate, type: releaseTypes[file.releaseType]
+      }));
+    const info = normalize({
+      id: project.id, downloads: { total: project.downloadCount },
+      download: files.find(file => file.id === project.mainFileId), files
+    }, expectedId);
+    info.source = 'curse.tools';
+    return info;
+  }
   function normalizeModrinth(project, expectedId) {
     if (!project || project.id !== expectedId) throw new Error('Unexpected Modrinth project.');
     return { projectId: expectedId, downloads: count(project.downloads) };
@@ -39,5 +56,5 @@
     const counts = [count(curseforge), count(modrinth)].filter(n => n !== null);
     return counts.length ? counts.reduce((sum, n) => sum + n, 0) : null;
   }
-  window.DFM_CFWidget = { normalize, normalizeModrinth, totalDownloads, count, isVersion, compareVersions };
+  window.DFM_CFWidget = { normalize, normalizeCurseTools, normalizeModrinth, totalDownloads, count, isVersion, compareVersions };
 })();

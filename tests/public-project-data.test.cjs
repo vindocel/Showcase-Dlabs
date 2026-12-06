@@ -61,14 +61,29 @@ async function runUI(respond, saved = {}, config = {}, snapshot = api.normalize(
   return { elements, calls, storage };
 }
 const ok = body => ({ status: 200, json: async () => body });
+const curseTools = (id, downloads, versions = ['26.1']) => ({
+  data: {
+    id, downloadCount: downloads, mainFileId: 1,
+    latestFiles: [{ id: 1, modId: id, displayName: 'Main file', releaseType: 2, fileDate: '2026-12-05', gameVersions: [...versions, 'NeoForge'] }]
+  }
+});
+test('Curse Tools validates the project and prefers its recommended file', () => {
+  const response = curseTools(1785520, 319, ['26.1.2', '26.3']);
+  response.data.latestFiles.push({ id: 2, modId: 1785520, releaseType: 1, fileDate: '2026-12-06', gameVersions: ['26.4'] });
+  const info = api.normalizeCurseTools(response, 1785520);
+  assert.equal(info.downloads, 319);
+  assert.equal(info.latestMinecraftVersion, '26.3');
+  assert.equal(info.latestFile.id, 1);
+  assert.throws(() => api.normalizeCurseTools(response, 1733017));
+});
 test('updates real banner version and sum when both services reply', async () => {
-  const result = await runUI(url => ok(url.includes('cfwidget') ? { ...sample, downloads: { total: 200 }, download: { ...sample.download, versions: ['26.1'] } } : { id: 'vTLvFHBt', downloads: 30 }));
+  const result = await runUI(url => ok(url.includes('curse.tools') ? curseTools(1733017, 200) : { id: 'vTLvFHBt', downloads: 30 }));
   assert.equal(result.elements['#minecraft-version'].textContent, '26.1');
   assert.equal(result.elements['#download-total'].textContent, '230');
 });
 test('a private Modrinth project returning 404 leaves CurseForge alone', async () => {
-  const result = await runUI(url => url.includes('cfwidget') ? ok(sample) : { status: 404 });
-  assert.equal(result.elements['#download-total'].textContent, '124');
+  const result = await runUI(url => url.includes('curse.tools') ? ok(curseTools(1733017, 864)) : { status: 404 });
+  assert.equal(result.elements['#download-total'].textContent, '864');
 });
 test('null Modrinth response and network failure preserve the known count', async () => {
   for (const respond of [url => ok(url.includes('cfwidget') ? sample : null), () => { throw new Error('offline'); }]) {
@@ -76,10 +91,16 @@ test('null Modrinth response and network failure preserve the known count', asyn
     assert.equal(result.elements['#download-total'].textContent, '124');
   }
 });
+test('falls back to CFWidget when Curse Tools returns another project', async () => {
+  const result = await runUI(url => url.includes('curse.tools') ? ok(curseTools(1785520, 319))
+    : url.includes('cfwidget') ? ok({ ...sample, downloads: { total: 861 } }) : { status: 404 });
+  assert.equal(result.elements['#download-total'].textContent, '861');
+  assert.ok(result.calls.includes('https://api.cfwidget.com/1733017'));
+});
 test('fresh independent cache avoids repeat API requests', async () => {
   const info = { ...api.normalize(sample), downloads: 200 };
   const result = await runUI(() => { throw new Error('Must not fetch'); }, {
-    'dfm-public-cfwidget-1733017-v1': JSON.stringify({ savedAt: Date.now(), info }),
+    'dfm-public-curseforge-1733017-v1': JSON.stringify({ savedAt: Date.now(), info }),
     'dfm-public-modrinth-vTLvFHBt-v1': JSON.stringify({ savedAt: Date.now(), info: { projectId: 'vTLvFHBt', downloads: 25 } }),
   });
   assert.equal(result.calls.length, 0);
@@ -87,20 +108,37 @@ test('fresh independent cache avoids repeat API requests', async () => {
 });
 test('expired cache stays visible while unavailable services are retried', async () => {
   const result = await runUI(() => { throw new Error('offline'); }, {
-    'dfm-public-cfwidget-1733017-v1': JSON.stringify({ savedAt: 1, info: { ...api.normalize(sample), downloads: 150 } }),
+    'dfm-public-curseforge-1733017-v1': JSON.stringify({ savedAt: 1, info: { ...api.normalize(sample), downloads: 150 } }),
   });
-  assert.equal(result.calls.length, 2);
+  assert.equal(result.calls.length, 3);
   assert.equal(result.elements['#download-total'].textContent, '150');
 });
 
+test('offline visits restore the last valid counts from both platforms', async () => {
+  const saved = {
+    'dfm-public-cfwidget-1733017-v1': JSON.stringify({ savedAt: 2, info: { ...api.normalize(sample), downloads: 199 } }),
+    'dfm-public-modrinth-vTLvFHBt-v1': JSON.stringify({ savedAt: 2, info: { projectId: 'vTLvFHBt', downloads: 7 } }),
+  };
+  const result = await runUI(() => ({ status: 404 }), saved);
+  assert.equal(result.elements['#download-total'].textContent, '206');
+  assert.equal(result.calls.length, 3);
+});
+test('a cache older than the bundled CurseForge snapshot does not roll back the count', async () => {
+  const saved = {
+    'dfm-public-cfwidget-1733017-v1': JSON.stringify({ savedAt: 1, info: api.normalize(sample) }),
+  };
+  const snapshot = { ...api.normalize(sample), downloads: 864, updatedAt: '2026-12-06' };
+  const result = await runUI(() => ({ status: 404 }), saved, {}, snapshot);
+  assert.equal(result.elements['#download-total'].textContent, '864');
+});
 test('Flux counts use its two exact IDs without borrowing the Miner snapshot or cache', async () => {
   const config = { curseforgeProjectId: 1785520, modrinthProjectId: 'ufMZiRnE' };
   const snapshot = { projectId: 1785520, latestMinecraftVersion: '26.1.2', downloads: null };
-  const saved = { 'dfm-public-cfwidget-1733017-v1': JSON.stringify({ savedAt: Date.now(), info: api.normalize(sample) }) };
-  const result = await runUI(url => ok(url.includes('cfwidget') ? { ...sample, id:1785520, downloads:{total:7} } : { id:'ufMZiRnE', downloads:5 }), saved, config, snapshot);
+  const saved = { 'dfm-public-curseforge-1733017-v1': JSON.stringify({ savedAt: Date.now(), info: api.normalize(sample) }) };
+  const result = await runUI(url => ok(url.includes('curse.tools') ? curseTools(1785520, 7) : { id:'ufMZiRnE', downloads:5 }), saved, config, snapshot);
   assert.equal(result.elements['#download-total'].textContent, '12');
-  assert.deepEqual(result.calls.sort(), ['https://api.cfwidget.com/1785520', 'https://api.modrinth.com/v2/project/ufMZiRnE'].sort());
-  assert.ok(result.storage.has('dfm-public-cfwidget-1785520-v1'));
+  assert.deepEqual(result.calls.sort(), ['https://api.curse.tools/v1/cf/mods/1785520', 'https://api.modrinth.com/v2/project/ufMZiRnE'].sort());
+  assert.ok(result.storage.has('dfm-public-curseforge-1785520-v1'));
   assert.ok(result.storage.has('dfm-public-modrinth-ufMZiRnE-v1'));
   assert.throws(() => api.normalize(sample,1785520));
 });
@@ -111,6 +149,6 @@ test('unpublished Flux projects remain unknown until public data exists; zero is
   const unavailable = await runUI(() => ({ status:404 }), {}, config, snapshot);
   assert.equal(unavailable.elements['#download-total'].textContent, '—');
   assert.equal(unavailable.elements['#minecraft-version'].textContent, '26.1.2');
-  const published = await runUI(url => ok(url.includes('cfwidget') ? { ...sample, id:1785520, downloads:{total:0} } : { id:'ufMZiRnE', downloads:0 }), {}, config, snapshot);
+  const published = await runUI(url => ok(url.includes('curse.tools') ? curseTools(1785520, 0) : { id:'ufMZiRnE', downloads:0 }), {}, config, snapshot);
   assert.equal(published.elements['#download-total'].textContent,'0');
 });

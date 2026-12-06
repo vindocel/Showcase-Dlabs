@@ -23,7 +23,7 @@ ASSETS = RES/'assets'
 textures, geometries, resolved = {}, {}, {}
 vanilla = zipfile.ZipFile(args.minecraft_jar)
 
-# Chapter of the Dimensional Flux guide (dimensional-flux-guia.html) opened by each catalog entry.
+# Chapter of the Dimensional Flux guide (df-guia.html) opened by each catalog entry.
 GUIDE_CHAPTERS={'dimensional_controller': 'controller', 'dimensional_battery': 'battery', 'dimensional_emitter': 'emitter', 'dimensional_receiver': 'receiver', 'tesla_broadcaster': 'tesla', 'dimensional_block': 'materials', 'dimensional_flux_shard_ore': 'materials', 'deepslate_dimensional_flux_shard_ore': 'materials', 'dimensional_configurator': 'configurator'}
 
 def resource(rid, folder, suffix):

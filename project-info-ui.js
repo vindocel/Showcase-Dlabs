@@ -16,16 +16,14 @@
   }
   function applyCurseForge(info) {
     if (info?.projectId !== curseforgeId) return false;
-    let usable = false;
     if (version && api.isVersion(info.latestMinecraftVersion)) {
       version.textContent = info.latestMinecraftVersion;
       version.title = t('ui.minecraft_versions',{versions:(Array.isArray(info.minecraftVersions)?info.minecraftVersions:[]).filter(api.isVersion).join(', ')});
-      usable = true;
     }
     const downloads = api.count(info.downloads);
-    if (downloads !== null) { counts.curseforge = downloads; usable = true; }
+    if (downloads !== null) counts.curseforge = downloads;
     renderCounts();
-    return usable;
+    return downloads !== null;
   }
   function applyModrinth(info) {
     if (info?.projectId !== modrinthId) return false;
@@ -35,7 +33,8 @@
     renderCounts();
     return true;
   }
-  applyCurseForge(window.DFM_PROJECT_INFO);
+  const snapshot = window.DFM_PROJECT_INFO;
+  applyCurseForge(snapshot);
   renderCounts();
   async function request(url, retryQueued = false) {
     const controller = new AbortController();
@@ -50,22 +49,48 @@
       return await response.json();
     } finally { clearTimeout(timer); }
   }
-  async function load(source, projectId, url, normalize, apply) {
+  async function load(source, projectId, fetchInfo, apply) {
     const key = `dfm-public-${source}-${projectId}-v1`;
-    let cached;
-    try { cached = JSON.parse(localStorage.getItem(key)); } catch {}
-    const valid = cached && apply(cached.info);
-    const age = Date.now() - cached?.savedAt;
-    if (valid && age >= 0 && age < 15 * 60 * 1000) return;
+    const readCache = cacheKey => {
+      try {
+        const entry = JSON.parse(localStorage.getItem(cacheKey));
+        if (entry?.info?.projectId === projectId && api.count(entry.info.downloads) !== null
+          && Number.isFinite(entry.savedAt) && entry.savedAt <= Date.now()) return entry;
+      } catch { /* Storage or its contents may be unavailable. */ }
+      return null;
+    };
+    const cached = readCache(key);
+    const isCurseForge = source === 'curseforge';
+    const saved = cached || (isCurseForge ? readCache(`dfm-public-cfwidget-${projectId}-v1`) : null);
+    if (saved && (!isCurseForge || !(saved.savedAt < Date.parse(snapshot?.updatedAt)))) {
+      apply(saved.info);
+      if (cached && Date.now() - cached.savedAt < 15 * 60 * 1000) return;
+    }
     try {
-      const info = normalize(await request(url, source === 'cfwidget'));
+      const info = await fetchInfo();
       if (apply(info)) {
         try { localStorage.setItem(key, JSON.stringify({ info, savedAt: Date.now() })); } catch {}
       }
     } catch { /* Keep cached or bundled data; one provider never blocks the other. */ }
   }
-  load('cfwidget', curseforgeId, 'https://api.cfwidget.com/' + curseforgeId, data => api.normalize(data, curseforgeId), applyCurseForge);
+  async function fetchCurseForge() {
+    let primary;
+    try {
+      primary = api.normalizeCurseTools(await request('https://api.curse.tools/v1/cf/mods/' + curseforgeId), curseforgeId);
+      if (primary.downloads !== null) return primary;
+    } catch { /* Try the alternate provider on invalid data or request failure. */ }
+    try {
+      const alternate = api.normalize(await request('https://api.cfwidget.com/' + curseforgeId, true), curseforgeId);
+      return alternate.downloads !== null || !primary?.latestMinecraftVersion ? alternate : primary;
+    } catch {
+      return primary;
+    }
+  }
+
+  load('curseforge', curseforgeId, fetchCurseForge, applyCurseForge);
   if (typeof modrinthId === 'string' && /^[a-zA-Z0-9_-]+$/.test(modrinthId)) {
-    load('modrinth', modrinthId, 'https://api.modrinth.com/v2/project/' + encodeURIComponent(modrinthId), data => api.normalizeModrinth(data, modrinthId), applyModrinth);
+    load('modrinth', modrinthId, async () => api.normalizeModrinth(
+      await request('https://api.modrinth.com/v2/project/' + encodeURIComponent(modrinthId)), modrinthId
+    ), applyModrinth);
   }
 })();

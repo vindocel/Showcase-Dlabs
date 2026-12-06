@@ -70,12 +70,31 @@ test('floating parts move around the native pivots and stop in offline or inacti
   }
 });
 test('the Showcase root uses Flux assets and each mod keeps its own catalog and guide',()=>{
-  const home=read('index.html'),guide=read('dimensional-flux-guia.html');
-  assert.match(read('dimensional-flux-miner.html'),/src="assets\.js/);
+  const home=read('index.html'),guide=read('df-guia.html');
+  assert.match(read('dfm.html'),/src="assets\.js/);
   assert.match(home,/data-mod="flux"/);assert.match(home,/dimensional-flux-assets\.js/);assert.doesNotMatch(home,/src="assets\.js/);
   assert.match(home,/dimensional-flux-info\.js/);assert.match(home,/projects\/1785520/);assert.match(home,/mod\/ufMZiRnE/);
   assert.match(guide,/dimensional-flux-guide-data\.js/);assert.match(guide,/id="guide-reader"/);assert.doesNotMatch(guide,/src="(?:guide-data|assets|guide-references|guide-icons)\.js/);
-  for(const file of ['index.html','guia.html','dimensional-flux-miner.html','dimensional-flux-guia.html'])assert.match(read(file),/mod-navigation\.js/);
+  for(const file of ['index.html','dfm-guia.html','dfm.html','df-guia.html'])assert.match(read(file),/mod-navigation\.js/);
+});
+test('legacy showcase routes redirect to short URLs with the original language and anchor',()=>{
+  const routes = {
+    'dimensional-flux.html': './',
+    'dimensional-flux-miner.html': 'dfm.html',
+    'dimensional-flux-guia.html': 'df-guia.html',
+    'guia.html': 'dfm-guia.html'
+  };
+  for (const [oldPage, target] of Object.entries(routes)) {
+    const base = 'https://example.test/showcase/';
+    const original = new URL(oldPage + '?lang=pt#catalogo', base);
+    const script = read(oldPage).match(/<script>([^<]+)<\/script>/)[1];
+    const expected = new URL(target + original.search + original.hash, base);
+    const redirects = [];
+    vm.runInNewContext(script,{location:{
+      search:original.search, hash:original.hash, replace:url=>redirects.push(new URL(url, original).href)
+    }});
+    assert.deepEqual(redirects,[expected.href]);
+  }
 });
 test('configurator glass retains alpha blending and does not write opaque depth',()=>{
   const w=viewerRuntime(),asset=w.DFM_DATA.catalog.find(a=>a.id==='dimensional_configurator');
@@ -215,7 +234,7 @@ test('the Configurator wrench rotates and cycles tint independently of the netwo
   assert.equal(tints[0].getHexString(),'ff2626');
 });
 test('new page and navigation translation keys exist in both languages',()=>{
-  for(const file of ['index.html','dimensional-flux-guia.html','mod-navigation.js']){
+  for(const file of ['index.html','df-guia.html','mod-navigation.js']){
     const source=read(file),matches=[...source.matchAll(/i18n:([\w.:-]+)-->/g),...source.matchAll(/data-i18n(?:-[\w-]+)?="([\w.:-]+)"/g)];
     for(const [,key] of matches){assert.ok(en.messages[key]!==undefined,file+' '+key);assert.ok(pt.messages[key]!==undefined,file+' '+key);}
   }
@@ -245,11 +264,11 @@ test('mod menus put Flux first and preserve the locale and selected page',()=>{
   assert.equal(panel.hidden,false);assert.equal(button.getAttribute('aria-expanded'),'true');
   assert.deepEqual(panel.children.map(link=>link.textContent),['Dimensional Flux','Dimensional Flux Miner','Bigger Reactors Rework']);
   assert.match(panel.children[0].href,/\/showcase\/\?lang=pt$/);assert.equal(panel.children[0].getAttribute('aria-current'),'page');
-  assert.match(panel.children[1].href,/dimensional-flux-miner\.html\?lang=pt$/);
+  assert.match(panel.children[1].href,/dfm\.html\?lang=pt$/);
   const guideLinks=guides.children[1].children;
   assert.deepEqual(guideLinks.map(link=>link.textContent),['Dimensional Flux','Dimensional Flux Miner']);
-  assert.match(guideLinks[0].href,/dimensional-flux-guia\.html\?lang=pt$/);
-  assert.match(guideLinks[1].href,/guia\.html\?lang=pt$/);
+  assert.match(guideLinks[0].href,/df-guia\.html\?lang=pt$/);
+  assert.match(guideLinks[1].href,/dfm-guia\.html\?lang=pt$/);
   explore.emit('pointerleave',{pointerType:'mouse'});assert.equal(panel.hidden,true);
 });
 test('mod menus support keyboard, Escape, touch and outside clicks',()=>{

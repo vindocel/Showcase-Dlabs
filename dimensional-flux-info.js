@@ -1,9 +1,11 @@
 window.DFM_PROJECT_INFO = {
   "projectId": 1785520,
-  "source": "local",
+  "source": "curse.tools",
   "latestMinecraftVersion": "26.1.2",
   "minecraftVersions": [
+    "26.3",
     "26.1.2"
   ],
-  "downloads": null
+  "downloads": 319,
+  "updatedAt": "2026-12-06"
 };

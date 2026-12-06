@@ -3,7 +3,7 @@
   const t=(key,vars)=>window.DFM_I18N.t(key,vars);
   const data=window.DFM_DATA,grid=document.querySelector('#catalog-grid'),dialog=document.querySelector('#inspector'),categories={maquinas:t("ui.machines"),componentes:t("ui.components"),ambiente:t("ui.environment"),guia:t("ui.guide")};
   const labels={normal:t("ui.normal"),off:t("ui.off"),idle:t("ui.idle"),active:t("ui.active"),closed:t("ui.closed"),open:t("ui.open")};
-  const config=window.DFM_PROJECT_CONFIG||{},imageDirectory=config.imageDirectory||'images/',guidePage=config.guide||'guia.html';
+  const config=window.DFM_PROJECT_CONFIG||{},imageDirectory=config.imageDirectory||'images/',guidePage=config.guide||'dfm-guia.html';
   const stateLabel=s=>active?.stateLabels?.[s]||labels[s]||s;
   const listed=data.catalog.filter(a=>a.listed!==false);
   let category='all',query='',visible=listed,active=null,state='idle',core='basic',viewer=null,request=0,returnFocus=null,tankFluids=['water','lava'],tankCode=['white','white','white'];

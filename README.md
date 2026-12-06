@@ -1,11 +1,11 @@
 # Dimensional Flux - Showcase
 
-A vitrine abre na página do **Dimensional Flux**. Os menus **Explore the mods** e **Complete guide** exibem o Dimensional Flux antes do Dimensional Flux Miner. Os menus funcionam com o cursor, toque e teclado, preservando o idioma escolhido.
+Em [showcase.dlabs.vip](https://showcase.dlabs.vip/), a vitrine abre na página do **Dimensional Flux**. Os menus **Explore the mods** e **Complete guide** exibem o Dimensional Flux antes do Dimensional Flux Miner. Os menus funcionam com o cursor, toque e teclado, preservando o idioma escolhido.
 
 | Mod | Página | Guia | CurseForge | Modrinth |
 | --- | --- | --- | --- | --- |
-| Dimensional Flux | `index.html` | `dimensional-flux-guia.html` | `1785520` | `ufMZiRnE` |
-| Dimensional Flux Miner | `dimensional-flux-miner.html` | `guia.html` | `1733017` | `vTLvFHBt` |
+| Dimensional Flux | `index.html` | `df-guia.html` | `1785520` | `ufMZiRnE` |
+| Dimensional Flux Miner | `dfm.html` | `dfm-guia.html` | `1733017` | `vTLvFHBt` |
 
 O Dimensional Flux tem um catálogo independente com os modelos, texturas e animações dos seus blocos, minérios e o configurador 3D, e um guia próprio com os 12 capítulos do livro do jogo. Os dois guias seguem a ordem, os títulos e os textos dos livros in-game de cada mod, em versão simplificada para a web. Cada mod consulta apenas seus próprios identificadores e mantém caches independentes. Uma plataforma ainda não pública não impede a navegação; downloads desconhecidos aparecem como `—`, sem usar a contagem do outro mod.
 
@@ -48,14 +48,14 @@ As consultas usam informações públicas, sem solicitar credenciais ao visitant
 
 | Origem | Informações utilizadas | Projeto |
 | --- | --- | --- |
-| CurseForge, pela API comunitária CFWidget | Versão do Minecraft e total de downloads | [`1733017`](https://api.cfwidget.com/1733017) |
-| Modrinth | Total de downloads | [`vTLvFHBt`](https://api.modrinth.com/v2/project/vTLvFHBt) |
+| CurseForge, via Curse Tools com CFWidget como alternativa | Versão do Minecraft e total de downloads | `1785520` (DF) e `1733017` (DFM) |
+| Modrinth | Total de downloads | `ufMZiRnE` (DF) e `vTLvFHBt` (DFM) |
 
-A versão exibida considera o arquivo recomendado pelo CFWidget, priorizando uma release e recorrendo a beta ou alpha quando necessário. Quando o arquivo suporta várias versões do Minecraft, a maior aparece em destaque. Essa integração atualiza a versão do Minecraft; os requisitos NeoForge e Java continuam definidos pelo projeto.
+A versão exibida usa o arquivo principal informado pelo CurseForge. Quando ele não está disponível, a vitrine procura uma release, beta ou alpha, nessa ordem. Quando o arquivo suporta várias versões do Minecraft, a maior aparece em destaque. Essa integração atualiza a versão do Minecraft; os requisitos NeoForge e Java continuam definidos pelo projeto.
 
 O contador reúne os downloads disponíveis nas duas plataformas. Se uma delas estiver indisponível, retornar dados inválidos ou ainda não tiver um projeto público, a outra continua funcionando. Uma contagem igual a zero é válida.
 
-Cada plataforma mantém um cache independente de 15 minutos no navegador. Durante uma falha, o último dado válido é preservado; sem cache, os dados locais de `project-info.js` servem como alternativa para o CurseForge. O serviço CFWidget também pode ter seu próprio atraso de atualização.
+Cada plataforma mantém um cache independente de 15 minutos no navegador. Durante uma falha, o último dado válido é preservado; sem cache, a vitrine usa o último retrato do CurseForge incluído nos arquivos `project-info.js` e `dimensional-flux-info.js`. Os serviços comunitários podem ter seu próprio atraso de atualização.
 
 ## Estrutura e reutilização
 
@@ -63,8 +63,8 @@ A vitrine usa HTML, CSS e JavaScript, com renderização 3D baseada em Three.js.
 
 | Área | Arquivos principais |
 | --- | --- |
-| Apresentação e catálogo | `index.html`, `dimensional-flux-miner.html`, `app.js`, `styles.css` |
-| Guia e montagem das máquinas | `guia.html`, `dimensional-flux-guia.html`, `guide.js`, `guide-data.js`, `dimensional-flux-guide-data.js`, `assembly-guide.js` |
+| Apresentação e catálogo | `index.html`, `dfm.html`, `app.js`, `styles.css` |
+| Guia e montagem das máquinas | `dfm-guia.html`, `df-guia.html`, `guide.js`, `guide-data.js`, `dimensional-flux-guide-data.js`, `assembly-guide.js` |
 | Modelos, texturas e visualizador | `assets.js`, `viewer.js` |
 | Traduções | `i18n/`, `language.js`, `localize-data.js` |
 | Integrações e dados locais | `cfwidget.js`, `project-info-ui.js`, `project-config.js`, `project-info.js` |
