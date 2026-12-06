@@ -1,11 +1,11 @@
 # Dimensional Flux - Showcase
 
-A vitrine reúne **Dimensional Flux Miner** e **Dimensional Flux** no mesmo site. O menu **Explore the mods** abre a página de cada mod e **Complete guide** oferece os dois guias. Os menus funcionam com o cursor, toque e teclado, preservando o idioma escolhido.
+A vitrine abre na página do **Dimensional Flux**. Os menus **Explore the mods** e **Complete guide** exibem o Dimensional Flux antes do Dimensional Flux Miner. Os menus funcionam com o cursor, toque e teclado, preservando o idioma escolhido.
 
 | Mod | Página | Guia | CurseForge | Modrinth |
 | --- | --- | --- | --- | --- |
-| Dimensional Flux Miner | `index.html` | `guia.html` | `1733017` | `vTLvFHBt` |
-| Dimensional Flux | `dimensional-flux.html` | `dimensional-flux-guia.html` | `1785520` | `ufMZiRnE` |
+| Dimensional Flux | `index.html` | `dimensional-flux-guia.html` | `1785520` | `ufMZiRnE` |
+| Dimensional Flux Miner | `dimensional-flux-miner.html` | `guia.html` | `1733017` | `vTLvFHBt` |
 
 O Dimensional Flux tem um catálogo independente com os modelos, texturas e animações dos seus blocos, minérios e o configurador 3D, e um guia próprio com os 12 capítulos do livro do jogo. Os dois guias seguem a ordem, os títulos e os textos dos livros in-game de cada mod, em versão simplificada para a web. Cada mod consulta apenas seus próprios identificadores e mantém caches independentes. Uma plataforma ainda não pública não impede a navegação; downloads desconhecidos aparecem como `—`, sem usar a contagem do outro mod.
 
@@ -63,7 +63,7 @@ A vitrine usa HTML, CSS e JavaScript, com renderização 3D baseada em Three.js.
 
 | Área | Arquivos principais |
 | --- | --- |
-| Apresentação e catálogo | `index.html`, `app.js`, `styles.css` |
+| Apresentação e catálogo | `index.html`, `dimensional-flux-miner.html`, `app.js`, `styles.css` |
 | Guia e montagem das máquinas | `guia.html`, `dimensional-flux-guia.html`, `guide.js`, `guide-data.js`, `dimensional-flux-guide-data.js`, `assembly-guide.js` |
 | Modelos, texturas e visualizador | `assets.js`, `viewer.js` |
 | Traduções | `i18n/`, `language.js`, `localize-data.js` |
@@ -72,7 +72,7 @@ A vitrine usa HTML, CSS e JavaScript, com renderização 3D baseada em Three.js.
 | Montagem 3D do Bigger Reactors Rework | `montagem-bigger-reactors.html`, `brr-plant.js`, `brr-models.js`, `brr-plant.css` |
 | Identidade visual e imagens | `branding/`, `icons/`, `images/` |
 
-Os identificadores das duas plataformas, os caminhos das páginas e os diretórios de imagens de cada mod são configurados em `project-config.js`. O atributo `data-mod="flux"` seleciona o Dimensional Flux; as páginas existentes continuam usando o Miner. `mod-navigation.js` e `mod-navigation.css` definem os menus compartilhados. Os dados locais e os testes devem acompanhar alterações de projeto.
+Os identificadores das duas plataformas, os caminhos das páginas e os diretórios de imagens de cada mod são configurados em `project-config.js`. O atributo `data-mod="flux"` seleciona o Dimensional Flux; as páginas do Miner usam a configuração própria do mod. `mod-navigation.js` e `mod-navigation.css` definem os menus compartilhados. Os dados locais e os testes devem acompanhar alterações de projeto.
 
 Os assets do Dimensional Flux ficam em `dimensional-flux-assets.js`, com texturas PNG incorporadas e geometria derivada dos modelos JSON do mod. Para regenerar esses dados sem alterar o mod de origem, execute `python scripts/import-dimensional-flux.py <diretório-do-mod> --minecraft-jar <client.jar>`. O importador usa Pillow e lê o JAR do Minecraft apenas para as texturas de pedra e ardósia. As miniaturas em `images/dimensional-flux/` acompanham o site.
 

@@ -69,12 +69,13 @@ test('floating parts move around the native pivots and stop in offline or inacti
     assert.equal(pivot.position.x,a.flux.pivot[0]);assert.equal(pivot.position.z,a.flux.pivot[2]);
   }
 });
-test('Flux pages use their own assets and the Flux guide has its own data',()=>{
-  const home=read('dimensional-flux.html'),guide=read('dimensional-flux-guia.html');
+test('the Showcase root uses Flux assets and each mod keeps its own catalog and guide',()=>{
+  const home=read('index.html'),guide=read('dimensional-flux-guia.html');
+  assert.match(read('dimensional-flux-miner.html'),/src="assets\.js/);
   assert.match(home,/data-mod="flux"/);assert.match(home,/dimensional-flux-assets\.js/);assert.doesNotMatch(home,/src="assets\.js/);
   assert.match(home,/dimensional-flux-info\.js/);assert.match(home,/projects\/1785520/);assert.match(home,/mod\/ufMZiRnE/);
   assert.match(guide,/dimensional-flux-guide-data\.js/);assert.match(guide,/id="guide-reader"/);assert.doesNotMatch(guide,/src="(?:guide-data|assets|guide-references|guide-icons)\.js/);
-  for(const file of ['index.html','guia.html','dimensional-flux.html','dimensional-flux-guia.html'])assert.match(read(file),/mod-navigation\.js/);
+  for(const file of ['index.html','guia.html','dimensional-flux-miner.html','dimensional-flux-guia.html'])assert.match(read(file),/mod-navigation\.js/);
 });
 test('configurator glass retains alpha blending and does not write opaque depth',()=>{
   const w=viewerRuntime(),asset=w.DFM_DATA.catalog.find(a=>a.id==='dimensional_configurator');
@@ -214,7 +215,7 @@ test('the Configurator wrench rotates and cycles tint independently of the netwo
   assert.equal(tints[0].getHexString(),'ff2626');
 });
 test('new page and navigation translation keys exist in both languages',()=>{
-  for(const file of ['dimensional-flux.html','dimensional-flux-guia.html','mod-navigation.js']){
+  for(const file of ['index.html','dimensional-flux-guia.html','mod-navigation.js']){
     const source=read(file),matches=[...source.matchAll(/i18n:([\w.:-]+)-->/g),...source.matchAll(/data-i18n(?:-[\w-]+)?="([\w.:-]+)"/g)];
     for(const [,key] of matches){assert.ok(en.messages[key]!==undefined,file+' '+key);assert.ok(pt.messages[key]!==undefined,file+' '+key);}
   }
@@ -235,16 +236,20 @@ function navigation(mod='flux',guide=false){
   const body=new Element('body');body.dataset={mod};if(guide)body.classes.add('guide-page');
   const nav=new Element('nav');nav.append(...Array.from({length:4},()=>new Element('a')));
   doc=new Element('document');doc.body=body;doc.activeElement=body;doc.createElement=tag=>new Element(tag);doc.querySelector=()=>nav;
-  vm.runInNewContext(read('mod-navigation.js'),{window:{DFM_I18N:{lang:'pt',t:key=>pt.messages[key]}},document:doc,location:{href:'http://localhost/showcase/dimensional-flux.html?lang=pt'},URL});
+  vm.runInNewContext(read('mod-navigation.js'),{window:{DFM_I18N:{lang:'pt',t:key=>pt.messages[key]}},document:doc,location:{href:'http://localhost/showcase/?lang=pt'},URL});
   return {doc,nav,explore:nav.children[0],guides:nav.children[2]};
 }
-test('mod menus open on hover and preserve the locale and selected page',()=>{
+test('mod menus put Flux first and preserve the locale and selected page',()=>{
   const {explore,guides}=navigation(),[button,panel]=explore.children;
   assert.equal(panel.hidden,true);explore.emit('pointerenter',{pointerType:'mouse'});
   assert.equal(panel.hidden,false);assert.equal(button.getAttribute('aria-expanded'),'true');
-  assert.match(panel.children[1].href,/dimensional-flux\.html\?lang=pt$/);assert.equal(panel.children[1].getAttribute('aria-current'),'page');
-  assert.match(guides.children[1].children[1].href,/dimensional-flux-guia\.html\?lang=pt$/);
-  assert.equal(guides.children[1].children[1].textContent,'Dimensional Flux');
+  assert.deepEqual(panel.children.map(link=>link.textContent),['Dimensional Flux','Dimensional Flux Miner','Bigger Reactors Rework']);
+  assert.match(panel.children[0].href,/\/showcase\/\?lang=pt$/);assert.equal(panel.children[0].getAttribute('aria-current'),'page');
+  assert.match(panel.children[1].href,/dimensional-flux-miner\.html\?lang=pt$/);
+  const guideLinks=guides.children[1].children;
+  assert.deepEqual(guideLinks.map(link=>link.textContent),['Dimensional Flux','Dimensional Flux Miner']);
+  assert.match(guideLinks[0].href,/dimensional-flux-guia\.html\?lang=pt$/);
+  assert.match(guideLinks[1].href,/guia\.html\?lang=pt$/);
   explore.emit('pointerleave',{pointerType:'mouse'});assert.equal(panel.hidden,true);
 });
 test('mod menus support keyboard, Escape, touch and outside clicks',()=>{

@@ -7,8 +7,8 @@
   const currentMod = { flux: 'flux', brr: 'brr' }[document.body.dataset.mod] || 'miner';
   const currentGuide = document.body.classList.contains('guide-page');
   const projects = [
-    { id: 'miner', name: 'Dimensional Flux Miner', home: 'index.html', guide: 'guia.html', icon: 'favicon.svg' },
-    { id: 'flux', name: 'Dimensional Flux', home: 'dimensional-flux.html', guide: 'dimensional-flux-guia.html', icon: 'branding/dimensional-flux-symbol.svg?v=2' },
+    { id: 'flux', name: 'Dimensional Flux', home: './', guide: 'dimensional-flux-guia.html', icon: 'branding/dimensional-flux-symbol.svg?v=2' },
+    { id: 'miner', name: 'Dimensional Flux Miner', home: 'dimensional-flux-miner.html', guide: 'guia.html', icon: 'favicon.svg' },
     // The Bigger Reactors Rework page is under construction and has no guide yet.
     { id: 'brr', name: 'Bigger Reactors Rework', home: 'bigger-reactors.html', guide: null, icon: 'branding/bigger-reactors-rework-symbol.svg?v=3' }
   ];
