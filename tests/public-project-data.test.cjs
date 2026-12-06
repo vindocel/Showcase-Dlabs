@@ -137,7 +137,7 @@ test('Flux counts use its two exact IDs without borrowing the Miner snapshot or 
   const saved = { 'dfm-public-curseforge-1733017-v1': JSON.stringify({ savedAt: Date.now(), info: api.normalize(sample) }) };
   const result = await runUI(url => ok(url.includes('curse.tools') ? curseTools(1785520, 7) : { id:'ufMZiRnE', downloads:5 }), saved, config, snapshot);
   assert.equal(result.elements['#download-total'].textContent, '12');
-  assert.deepEqual(result.calls.sort(), ['https://api.curse.tools/v1/cf/mods/1785520', 'https://api.modrinth.com/v2/project/ufMZiRnE'].sort());
+  assert.deepEqual(result.calls.sort(), ['https://api.curse.tools/v1/mods/1785520', 'https://api.modrinth.com/v2/project/ufMZiRnE'].sort());
   assert.ok(result.storage.has('dfm-public-curseforge-1785520-v1'));
   assert.ok(result.storage.has('dfm-public-modrinth-ufMZiRnE-v1'));
   assert.throws(() => api.normalize(sample,1785520));

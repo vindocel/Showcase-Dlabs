@@ -76,7 +76,7 @@
   async function fetchCurseForge() {
     let primary;
     try {
-      primary = api.normalizeCurseTools(await request('https://api.curse.tools/v1/cf/mods/' + curseforgeId), curseforgeId);
+      primary = api.normalizeCurseTools(await request('https://api.curse.tools/v1/mods/' + curseforgeId), curseforgeId);
       if (primary.downloads !== null) return primary;
     } catch { /* Try the alternate provider on invalid data or request failure. */ }
     try {
