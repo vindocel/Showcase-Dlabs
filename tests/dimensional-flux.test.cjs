@@ -82,7 +82,8 @@ test('legacy showcase routes redirect to short URLs with the original language a
     'dimensional-flux.html': './',
     'dimensional-flux-miner.html': 'dfm.html',
     'dimensional-flux-guia.html': 'df-guia.html',
-    'guia.html': 'dfm-guia.html'
+    'guia.html': 'dfm-guia.html',
+    'bigger-reactors.html': 'brr.html'
   };
   for (const [oldPage, target] of Object.entries(routes)) {
     const base = 'https://example.test/showcase/';
@@ -265,6 +266,7 @@ test('mod menus put Flux first and preserve the locale and selected page',()=>{
   assert.deepEqual(panel.children.map(link=>link.textContent),['Dimensional Flux','Dimensional Flux Miner','Bigger Reactors Rework']);
   assert.match(panel.children[0].href,/\/showcase\/\?lang=pt$/);assert.equal(panel.children[0].getAttribute('aria-current'),'page');
   assert.match(panel.children[1].href,/dfm\.html\?lang=pt$/);
+  assert.match(panel.children[2].href,/brr\.html\?lang=pt$/);
   const guideLinks=guides.children[1].children;
   assert.deepEqual(guideLinks.map(link=>link.textContent),['Dimensional Flux','Dimensional Flux Miner']);
   assert.match(guideLinks[0].href,/df-guia\.html\?lang=pt$/);

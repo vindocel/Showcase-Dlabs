@@ -40,7 +40,7 @@ As tabelas mostram os valores padrão do mod. Configurações do servidor, datap
 
 ## Bigger Reactors Rework
 
-`bigger-reactors.html` é a página inicial do Bigger Reactors Rework, por enquanto em construção, com um reator sendo montado bloco a bloco. Ela aparece em "Explore os mods".
+`brr.html` é a página inicial do Bigger Reactors Rework, por enquanto em construção, com um reator sendo montado bloco a bloco. Ela aparece em "Explore os mods".
 
 ## Montagem do Bigger Reactors Rework
 
