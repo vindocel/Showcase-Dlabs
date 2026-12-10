@@ -160,21 +160,36 @@
     const root=new T.Group(),ownedMaterials=[],tintedMaterials=[],motion=asset.flux||{};
     const batteryFlow=state==='charging'||state==='discharging';
     const online=state==='active'||state==='wrench'||batteryFlow||state==='idle'&&['controller','battery'].includes(motion.type);
+    // Lights and gauge bars sit a hundredth of a pixel in front of the body, as in the mod; pull them forward in depth so they never z-fight.
+    function overlay(group){group.traverse(node=>{if(node.isMesh){node.material=node.material.clone();Object.assign(node.material,{polygonOffset:true,polygonOffsetFactor:-1,polygonOffsetUnits:-4});ownedMaterials.push(node.material);}});return group;}
     function add(rid,parent=root){const group=meshGroup(rid);group.traverse(node=>{if(node.isMesh&&node.userData.networkTint){node.material=node.material.clone();node.material.color.setHex(state==='off'?0x8f8f97:0x52d9db);ownedMaterials.push(node.material);tintedMaterials.push(node.material);}});parent.add(group);return group;}
-    for(const rid of asset.models[state]||asset.models.normal||[])add(rid);
-    const chargeBars=(motion.chargeModels||[]).map((rid,i)=>{const group=add(rid);group.name='charge_'+(i+1);return group;});
+    (asset.models[state]||asset.models.normal||[]).forEach((rid,i)=>{const group=add(rid);if(i)overlay(group);});
+    // Controller lenses (DimensionalControllerRenderer): device lights blink 10 of every 20 ticks,
+    // the front row runs in four 5-tick phases and the rear pair alternates every 10 ticks, twice as fast with inventory charging.
+    const lights={};let activity={emitter:true,receiver:true,tesla:true,battery:'charging',fast:false};
+    for(const [name,rid] of Object.entries(motion.indicators||{})){lights[name]=overlay(add(rid));lights[name].visible=false;}
+    const chargeBars=(motion.chargeModels||[]).map((rid,i)=>{const group=overlay(add(rid));group.name='charge_'+(i+1);return group;});
     const servo=motion.type==='receiver'?window.DF_FLUX_MOTION.receiver():null;
     const particles=window.DF_FLUX_PARTICLES?.create(motion.type,state,T,textures,DATA.particles);
     const arcs=motion.type==='tesla'&&state==='active'?window.DF_TESLA_ARCS?.create(T):null;
     const ownedGeometries=[];
     if(arcs){root.add(arcs.group);ownedMaterials.push(...arcs.materials);ownedGeometries.push(...arcs.geometries);}
     if(particles){root.add(particles.points);ownedMaterials.push(particles.material);ownedGeometries.push(particles.geometry);}
-    let pivot;
-    if(motion.moving){
+    let pivot,emitterParts,emitterMotion;
+    if(motion.type==='emitter'){
+      // The core and the tips are separate models posed around their own pivots (DimensionalEmitterRenderer).
+      emitterMotion=window.DF_FLUX_MOTION.emitter(motion.clips);
+      emitterParts=motion.parts.map((origin,i)=>{
+        const part=new T.Group(),core=i===motion.tips.length,piece=add(core?motion.moving[state]:motion.tips[i],part);
+        part.rotation.order='ZYX';if(core)piece.position.set(...origin.map(v=>-v/16));root.add(part);return {part,origin};
+      });
+    }else if(motion.moving){
       pivot=new T.Group();pivot.position.set(...motion.pivot);const piece=add(motion.moving[state],pivot);piece.position.set(...motion.pivot.map(v=>-v));root.add(pivot);
     }
     return {root,ownedMaterials,ownedGeometries,particles,
       setParticlesEnabled(value){particles?.setEnabled(value);arcs?.setEnabled(value);},
+      setControllerActivity(value){activity={...activity,...value};},
+      get controllerActivity(){return {...activity};},
       setNetworkColor(value){if(state!=='wrench')for(const mat of tintedMaterials)mat.color.set(state==='off'?'#8f8f97':value);particles?.setNetworkColor(value);},animate(seconds){
       particles?.step(seconds);
       arcs?.step(seconds);
@@ -186,6 +201,18 @@
       const step=Math.floor(seconds/.55)%9;
       const charge=state==='charging'?step:state==='discharging'?8-step:8;
       chargeBars.forEach((bar,i)=>{bar.visible=i<charge;});
+      if(motion.indicators){
+        const tick=seconds*20,bright=tick%20<10,running=state==='active',clock=(tick%20)*(activity.fast?2:1),front=Math.floor(clock/5)%4,discharging=running&&activity.battery==='discharging';
+        const lit={emitter:activity.emitter,receiver:activity.receiver,tesla:activity.tesla,battery:activity.battery==='charging',battery_discharge:discharging};
+        for(const name of ['emitter','receiver','tesla','battery','battery_discharge'])lights[name].visible=running&&bright&&!!lit[name];
+        lights.battery_discharge_dim.visible=discharging&&!bright;
+        lights.front_center.visible=running&&front<3;lights.front_inner.visible=running&&front>0&&front<3;lights.front_outer.visible=running&&front===2;
+        const green=Math.floor(clock/10)%2===0;lights.rear_green.visible=running&&green;lights.rear_blue.visible=running&&!green;
+      }
+      if(emitterParts){
+        const poses=emitterMotion.sample(seconds,state==='active');
+        emitterParts.forEach(({part,origin},i)=>{const [x,y,z,pitch,yaw,roll]=poses[i];part.position.set((origin[0]+x)/16,(origin[1]+y)/16,(origin[2]+z)/16);part.rotation.set(pitch*RAD,yaw*RAD,roll*RAD,'ZYX');});
+      }
       if(!pivot||!online)return;
       if(motion.type==='receiver'){
         const [yaw,pitch,roll]=servo.sample(seconds);
@@ -240,12 +267,13 @@
     }
     async setAsset(asset,state,core='basic',reset=true,fluids=['empty','empty'],code=['white','white','white']){
       await loadResources();const old=this.model;this.asset=asset;this.state=state;this.core=core;if(old){this.anchor.remove(old.root);for(const m of old.ownedMaterials||[])m.dispose();for(const g of old.ownedGeometries||[])g.dispose();}
-      this.model=build(asset,state,core,fluids,code);this.model.setTerminalColor?.(this.terminalColor||'#45e5e9');this.model.setNetworkColor?.(this.networkColor||'#52d9db');this.model.setParticlesEnabled?.(this.particlesEnabled!==false);this.anchor.add(this.model.root);this.model.animate(0);this.model.root.updateMatrixWorld(true);
+      this.model=build(asset,state,core,fluids,code);this.model.setTerminalColor?.(this.terminalColor||'#45e5e9');this.model.setNetworkColor?.(this.networkColor||'#52d9db');this.model.setParticlesEnabled?.(this.particlesEnabled!==false);if(this.controllerActivity)this.model.setControllerActivity?.(this.controllerActivity);this.anchor.add(this.model.root);this.model.animate(0);this.model.root.updateMatrixWorld(true);
       this.anchor.position.set(0,0,0);this.anchor.updateMatrixWorld(true);const box=new T.Box3().setFromObject(this.model.root),center=box.getCenter(new T.Vector3()),size=box.getSize(new T.Vector3());this.anchor.position.copy(center).multiplyScalar(-1);this.extent=Math.max(size.x,size.y,size.z);this.baseRadius=this.extent*(asset.tank?3.2:2.75);this.time=0;
       this.camera.near=this.baseRadius*.025;this.camera.far=this.baseRadius*12;this.camera.updateProjectionMatrix();
       if(reset)this.home();this.resize();this.render();return this;
     }
     setParticlesEnabled(value){this.particlesEnabled=!!value;this.model?.setParticlesEnabled?.(value);this.render();}
+    setControllerActivity(value){this.controllerActivity={...this.controllerActivity,...value};this.model?.setControllerActivity?.(value);this.render();}
     setNetworkColor(value){this.networkColor=value;this.model?.setNetworkColor?.(value);this.render();}
     setTerminalColor(value){this.terminalColor=value;this.model?.setTerminalColor?.(value);this.render();}
     home(){this.theta=this.asset?.kind==='book'?-.67:this.asset?.kind==='assembly'?.67:2.48;this.phi=1.05;this.radius=this.baseRadius*(this.container.clientWidth<520?1.3:1);this.target.set(0,0,0);this.moveCamera();}

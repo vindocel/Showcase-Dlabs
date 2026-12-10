@@ -74,8 +74,10 @@ def export(rid):
     if rid in geometries:
         return rid
     d = resolve_model(rid); parts = {}
-    # The showcase represents one network. Both Tesla corner tint slots use its color.
+    # The showcase uses one network color for both corner tint slots on the Receiver and Tesla.
     network_tints = (0, 1) if rid in (
+        'dimensionalflux:block/dimensional_receiver_head',
+        'dimensionalflux:block/dimensional_receiver_head_idle',
         'dimensionalflux:block/tesla_broadcaster_base',
         'dimensionalflux:block/tesla_broadcaster_base_idle',
     ) else (0,)
@@ -133,19 +135,36 @@ def item(name): return export('dimensionalflux:item/'+name)
 catalog=[]
 def add(id,category,states,models,**extra):
     catalog.append({'id':id,'category':category,'name':f'i18n:flux.catalog.{id}.name','description':f'i18n:flux.catalog.{id}.description','detail':f'i18n:flux.catalog.{id}.detail','states':states,'models':models,'kind':'flux_device','dimensions':'1 × 1 × 1','guide':GUIDE_CHAPTERS.get(id,'start'),'animation':len(states)>1,**extra})
+# Status lights drawn by the mod over the fixed models (blockstate parts and DimensionalControllerRenderer).
+BATTERY_LIGHTS={'off':('charge','discharge','module'),'idle':('charge','discharge','module'),
+    'charging':('charge_active','discharge','module_active'),'discharging':('charge','discharge_active','module_active')}
+CONTROLLER_LIGHTS=('emitter','receiver','tesla','battery','battery_discharge','battery_discharge_dim',
+    'front_center','front_inner','front_outer','rear_green','rear_blue')
 for name in ('controller','battery'):
     prefix='dimensional_'+name
     states=['off','idle','charging','discharging'] if name=='battery' else ['off','idle','active']
     models={s:[block(prefix+'_base'+('_offline' if s=='off' else ''))] for s in states}
+    if name=='battery':
+        for s in states:
+            models[s]+= [block(prefix+'_indicator_'+light) for light in BATTERY_LIGHTS[s]]
     charge=[block(prefix+'_charge_'+str(i)) for i in range(1,9)] if name=='battery' else []
     add(prefix,'maquinas',states,models,defaultState='charging' if charge else 'active',
-        flux={'type':name,'moving':{s:block(prefix+'_crystal'+('_offline' if s=='off' else '')) for s in models},'pivot':[.5,.5 if name=='controller' else 14.75/16,.5],'turnSeconds':4,'activeTurnSeconds':2,'bob':(.4 if name=='controller' else .25)/16,'bobSeconds':2,**({'chargeModels':charge} if charge else {})},
+        flux={'type':name,'moving':{s:block(prefix+'_crystal'+('_offline' if s=='off' else '')) for s in models},'pivot':[.5,.5 if name=='controller' else 14.75/16,.5],'turnSeconds':4,'activeTurnSeconds':2,'bob':(.4 if name=='controller' else .25)/16,'bobSeconds':2,**({'chargeModels':charge} if charge else {}),**({} if charge else {'indicators':{light:block(prefix+'_indicator_'+light) for light in CONTROLLER_LIGHTS}})},
         animatedStates=states[1:],stateLabels={s:f'i18n:flux.state.{"battery_" if charge and s in ("off","idle") else ""}{s}' for s in models})
 for name in ('emitter','receiver'):
     prefix='dimensional_'+name
     models={s:[block(prefix+('_base' if name=='receiver' else '')+('_idle' if s=='idle' else ''))] for s in ('idle','active')}
     models={'off':models['idle'],**models}
     motion={'type':name}
+    if name=='emitter':
+        # EmitterRenderer draws the core and four network-colored tips apart from the body,
+        # posed by animations/dimensional_emitter.json (EmitterAnimation: 10 deploy ticks, 80-tick loop).
+        clips=json.loads((ASSETS/'dimensionalflux/animations/dimensional_emitter.json').read_text(encoding='utf-8'))
+        tracks=('tip_nw','tip_ne','tip_sw','tip_se','floating_crystal')
+        motion.update(moving={s:block(prefix+'_crystal'+('' if s=='active' else '_idle')) for s in models},
+            tips=[block(prefix+'_tip'+suffix) for suffix in ('','_ne','_sw','_se')],
+            parts=[[6.875,9.125,5.125],[9.125,9.125,5.125],[6.875,6.875,5.125],[9.125,6.875,5.125],[8,8,5.75]],
+            clips={clip:[clips[clip][track] for track in tracks] for clip in ('start','emitting')})
     if name=='receiver':
         motion.update(moving={s:block(prefix+'_head'+('_idle' if s!='active' else '')) for s in models},pivot=[.5,.5,8.5/16])
     add(prefix,'maquinas',['off','idle','active'],models,flux=motion,animatedStates=['active'],dimensions='i18n:flux.face_mounted',stateLabels={'off':'i18n:flux.state.off','idle':'i18n:flux.state.inactive','active':'i18n:flux.state.transferring'})

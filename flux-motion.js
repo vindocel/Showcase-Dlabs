@@ -34,5 +34,18 @@
     }
     return {sample(seconds){const tick=Math.max(now,seconds*20);while(next<=tick)move(next);now=tick;return pose(tick);}};
   }
-  window.DF_FLUX_MOTION={receiver};
+  /* EmitterAnimation from the source mod: the tips deploy over 10 ticks, then the 80-tick loop
+   * repeats while emitting. Poses are [x,y,z,pitch,yaw,roll] in pixels and degrees, per part
+   * (tips NW, NE, SW, SE, then the core), blended between ticks like the game's partial ticks.
+   */
+  function emitter(clips){
+    const rest=clips.start.map(track=>track[0]),blend=(a,b,f)=>a.map((v,i)=>v+(b[i]-v)*f);
+    function sample(clip,tick){const i=Math.floor(tick),f=tick-i;return clip.map(track=>blend(track[Math.min(i,track.length-1)],track[Math.min(i+1,track.length-1)],f));}
+    return {sample(seconds,active){
+      if(!active)return rest;
+      const tick=seconds*20;if(tick<10)return sample(clips.start,tick);
+      return sample(clips.emitting,(tick-10)%80);
+    }};
+  }
+  window.DF_FLUX_MOTION={receiver,emitter};
 })();

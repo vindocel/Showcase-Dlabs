@@ -141,6 +141,59 @@ test('every corner of the Tesla crown takes the same selected network color',()=
     assert.equal(corners.size,4,state);
   }
 });
+test('all four Receiver corners use the selected network color when connected and gray when disconnected',()=>{
+  const w=viewerRuntime(),asset=w.DFM_DATA.catalog.find(a=>a.id==='dimensional_receiver');
+  for(const state of asset.states){
+    const model=w.DFMViewer.build(asset,state),corners=new Map();
+    model.setNetworkColor('#f08a24');
+    model.root.traverse(node=>{
+      if(!node.userData.networkTint)return;
+      assert.equal(node.material.color.getHexString(),state==='off'?'8f8f97':'f08a24');
+      const position=node.geometry.attributes.position;
+      for(let i=0;i<position.count;i++){
+        const corner=`${position.getX(i)>.5},${position.getY(i)>.5}`;
+        corners.set(corner,(corners.get(corner)||0)+1);
+      }
+    });
+    assert.deepEqual([...corners.values()],[36,36,36,36],state);
+  }
+});
+test('Emitter tips deploy, hover and keep the network color while the core turns; idle tips rest',()=>{
+  const w=viewerRuntime(),a=w.DFM_DATA.catalog.find(a=>a.id==='dimensional_emitter');
+  assert.equal(a.flux.tips.length,4);assert.equal(a.flux.parts.length,5);
+  assert.deepEqual(Array.from(a.flux.clips.start,t=>t.length),[11,11,11,11,11]);assert.deepEqual(Array.from(a.flux.clips.emitting,t=>t.length),[81,81,81,81,81]);
+  const parts=m=>m.root.children.filter(n=>n.rotation.order==='ZYX');
+  const on=w.DFMViewer.build(a,'active');on.setNetworkColor('#f08a24');on.animate(0);
+  const [tip,,,,core]=parts(on),rest=tip.position.z;
+  on.animate(.5);assert.ok(Math.abs(tip.position.z-(rest-1/16))<1e-6,'tips extend one pixel');
+  on.animate(1.5);assert.ok(Math.abs(core.rotation.z-90*Math.PI/180)<1e-6,'core quarter turn after 20 loop ticks');
+  let tinted=0;parts(on).slice(0,4).forEach(g=>g.traverse(n=>{if(n.isMesh&&n.userData.networkTint){tinted++;assert.equal(n.material.color.getHexString(),'f08a24');}}));assert.equal(tinted,4);
+  const idle=w.DFMViewer.build(a,'idle');idle.animate(3);for(const g of parts(idle))assert.deepEqual(Array.from(g.rotation.toArray().slice(0,3)),[0,0,0]);
+});
+test('Controller lenses follow the devices transferring, blink together and speed up with inventory charging',()=>{
+  const w=viewerRuntime(),a=w.DFM_DATA.catalog.find(a=>a.id==='dimensional_controller');
+  const model=w.DFMViewer.build(a,'active'),groups={};
+  // Indicator groups are added in the order of flux.indicators, right after the body.
+  Object.keys(a.flux.indicators).forEach((name,i)=>{groups[name]=model.root.children[1+i];});
+  const on=t=>{model.animate(t);return Object.keys(groups).filter(n=>groups[n].visible).sort();};
+  assert.deepEqual(on(0),['battery','emitter','front_center','rear_green','receiver','tesla']);
+  assert.deepEqual(on(.3),['battery','emitter','front_center','front_inner','rear_green','receiver','tesla']);
+  assert.deepEqual(on(.55),['front_center','front_inner','front_outer','rear_blue']);
+  assert.deepEqual(on(.8),['rear_blue']);
+  model.setControllerActivity({emitter:false,tesla:false,battery:'discharging'});
+  assert.deepEqual(on(.3),['battery_discharge','front_center','front_inner','rear_green','receiver']);
+  assert.deepEqual(on(.6),['battery_discharge_dim','front_center','front_inner','front_outer','rear_blue']);
+  assert.deepEqual(on(.85),['battery_discharge_dim','rear_blue']);
+  model.setControllerActivity({fast:true});assert.ok(on(.3).includes('rear_blue'));
+  for(const state of ['off','idle']){const quiet=w.DFMViewer.build(a,state);quiet.animate(.1);Object.keys(a.flux.indicators).forEach((n,i)=>assert.equal(quiet.root.children[1+i].visible,false,state+' '+n));}
+});
+test('Battery status lights blink only in the direction of transfer',()=>{
+  const w=viewerRuntime(),a=w.DFM_DATA.catalog.find(a=>a.id==='dimensional_battery'),light=n=>'dimensionalflux:block/dimensional_battery_indicator_'+n;
+  assert.deepEqual(Array.from(a.models.idle).slice(1),[light('charge'),light('discharge'),light('module')]);
+  assert.deepEqual(Array.from(a.models.charging).slice(1),[light('charge_active'),light('discharge'),light('module_active')]);
+  assert.deepEqual(Array.from(a.models.discharging).slice(1),[light('charge'),light('discharge_active'),light('module_active')]);
+  assert.equal(w.DFM_DATA.textures[light('lights_active').replace('block/dimensional_battery_indicator_','block/dimensional_battery_indicator_')]?.meta?.frametime??10,10);
+});
 test('receiver servo has full side turns, held poses and smooth transitions rather than continuous oscillation',()=>{
   const ctx={window:{}};vm.runInNewContext(read('flux-motion.js'),ctx);const servo=ctx.window.DF_FLUX_MOTION.receiver();
   let previous=servo.sample(0),held=0,maxYaw=0,maxRoll=0,maxJump=0;
