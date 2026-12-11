@@ -187,10 +187,8 @@ test('Controller lenses follow the devices transferring, blink together and spee
   model.setControllerActivity({fast:true});assert.ok(on(.3).includes('rear_blue'));
   for(const state of ['off','idle']){const quiet=w.DFMViewer.build(a,state);quiet.animate(.1);Object.keys(a.flux.indicators).forEach((n,i)=>assert.equal(quiet.root.children[1+i].visible,false,state+' '+n));}
 });
-test('Controller keeps its layout marker across all states and only shows light controls while transferring',()=>{
-  const attributes=new Set();
-  const inspector={toggleAttribute(name,enabled){if(enabled)attributes.add(name);else attributes.delete(name);}};
-  const section={closest:()=>inspector};
+test('Controller only shows light controls while transferring',()=>{
+  const section={};
   const makeElement=()=>({
     children:[],dataset:{},setAttribute(){},addEventListener(){},append(child){this.children.push(child);}
   });
@@ -204,11 +202,9 @@ test('Controller keeps its layout marker across all states and only shows light 
   const controller={flux:{type:'controller'}};
   for(const state of ['active','idle','off','active']){
     window.DF_FLUX_CONTROLLER.sync(controller,state);
-    assert.ok(attributes.has('data-controller'),state);
     assert.equal(section.hidden,state!=='active',state);
   }
   window.DF_FLUX_CONTROLLER.sync({flux:{type:'battery'}},'charging');
-  assert.equal(attributes.has('data-controller'),false);
   assert.equal(section.hidden,true);
 });
 test('Battery status lights blink only in the direction of transfer',()=>{

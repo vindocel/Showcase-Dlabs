@@ -2,7 +2,6 @@
 (() => {
   const section=document.querySelector('#controller-lights-section');
   if(!section)return;
-  const inspector=section.closest('.inspector');
   const t=key=>window.DFM_I18N.t(key),devices=document.querySelector('#controller-devices'),battery=document.querySelector('#controller-battery'),fast=document.querySelector('#controller-fast'),fastStatus=document.querySelector('#controller-fast-status');
   const activity={emitter:true,receiver:true,tesla:true,battery:'charging',fast:false};
   function apply(){
@@ -16,9 +15,7 @@
   for(const [value,label] of [['none','flux.lights.battery_none'],['charging','flux.state.charging'],['discharging','flux.state.discharging']])button(battery,label,{battery:value},()=>{activity.battery=value;});
   fast.addEventListener('click',()=>{activity.fast=!activity.fast;apply();});
   window.DF_FLUX_CONTROLLER={sync(asset,state){
-    const isController=asset.flux?.type==='controller';
-    inspector.toggleAttribute('data-controller',isController);
-    section.hidden=!(isController&&state==='active');
+    section.hidden=!(asset.flux?.type==='controller'&&state==='active');
     apply();
   }};
 })();
