@@ -1,6 +1,6 @@
 """Import the mod's shipped JSON geometry and PNGs into the standalone showcase.
 
-Usage: python scripts/import-dimensional-flux.py <mod checkout> [--minecraft-jar <client.jar>]
+Usage: python scripts/import-dimensional-flux.py <mod checkout> [--steelframe <library checkout>] [--minecraft-jar <client.jar>]
 The source mod is read only. Generated browser assets have no dependency on the checkout.
 """
 import argparse
@@ -16,10 +16,12 @@ from PIL import Image
 SITE = Path(__file__).resolve().parent.parent
 parser = argparse.ArgumentParser(description=__doc__)
 parser.add_argument('mod', type=Path)
+parser.add_argument('--steelframe', type=Path, help='Steelframe checkout (defaults to Steelframe beside the mod)')
 parser.add_argument('--minecraft-jar', type=Path, default=Path.home()/'.gradle/caches/neoformruntime/artifacts/minecraft_26.1.2_client.jar')
 args = parser.parse_args()
 RES = args.mod/'src/main/resources'
 ASSETS = RES/'assets'
+STEELFRAME_RES = (args.steelframe or args.mod.parent/'Steelframe')/'src/main/resources'
 textures, geometries, resolved = {}, {}, {}
 vanilla = zipfile.ZipFile(args.minecraft_jar)
 
@@ -29,7 +31,10 @@ GUIDE_CHAPTERS={'dimensional_controller': 'controller', 'dimensional_battery': '
 def resource(rid, folder, suffix):
     namespace, name = rid.split(':', 1)
     path = f'assets/{namespace}/{folder}/{name}{suffix}'
-    return vanilla.read(path) if namespace == 'minecraft' else (RES/path).read_bytes()
+    if namespace == 'minecraft':
+        return vanilla.read(path)
+    root = STEELFRAME_RES if namespace == 'steelframe' else RES
+    return (root/path).read_bytes()
 
 def load_texture(rid, glow=False, glass=False):
     key = rid + ('@glow' if glow else '') + ('@glass' if glass else '')
@@ -171,7 +176,7 @@ for name in ('emitter','receiver'):
 add('tesla_broadcaster','maquinas',['idle','active'],{s:[block('tesla_broadcaster_base'+('_idle' if s=='idle' else ''))] for s in ('idle','active')},flux={'type':'tesla','moving':{s:block('tesla_broadcaster_crystal'+('_idle' if s=='idle' else '')) for s in ('idle','active')},'pivot':[.5,25.5/16,.5],'turnSeconds':2,'activeTurnSeconds':2,'bob':.7/16,'bobSeconds':1},animatedStates=['active'],dimensions='1 × 2 × 1',stateLabels={'idle':'i18n:flux.state.inactive','active':'i18n:flux.state.transferring'})
 add('dimensional_block','componentes',['normal'],{'normal':[block('dimensional_block')]},animation=True,animatedStates=['normal'])
 for id in ('dimensional_flux_shard_ore','deepslate_dimensional_flux_shard_ore'):
-    add(id,'ambiente',['idle','active'],{'idle':[block(id)],'active':[block(id+'_lit')]},animation=False,stateLabels={'idle':'i18n:flux.state.dark','active':'i18n:flux.state.lit'})
+    add(id,'ambiente',['idle','active'],{'idle':[export('steelframe:block/'+id)],'active':[export('steelframe:block/'+id+'_lit')]},animation=False,stateLabels={'idle':'i18n:flux.state.dark','active':'i18n:flux.state.lit'})
 configurator_states=['off','active','wrench']
 add('dimensional_configurator','componentes',configurator_states,
     {s:[item('dimensional_configurator_body'+('' if s=='off' else '_configured'))] for s in configurator_states},

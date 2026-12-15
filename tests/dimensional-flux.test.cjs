@@ -176,15 +176,17 @@ test('Controller lenses follow the devices transferring, blink together and spee
   // Indicator groups are added in the order of flux.indicators, right after the body.
   Object.keys(a.flux.indicators).forEach((name,i)=>{groups[name]=model.root.children[1+i];});
   const on=t=>{model.animate(t);return Object.keys(groups).filter(n=>groups[n].visible).sort();};
-  assert.deepEqual(on(0),['battery','emitter','front_center','rear_green','receiver','tesla']);
-  assert.deepEqual(on(.3),['battery','emitter','front_center','front_inner','rear_green','receiver','tesla']);
-  assert.deepEqual(on(.55),['front_center','front_inner','front_outer','rear_blue']);
-  assert.deepEqual(on(.8),['rear_blue']);
+  assert.deepEqual(on(0),['battery','emitter','front_center','rear_blue','rear_green','receiver','tesla']);
+  assert.deepEqual(on(.3),['battery','emitter','front_center','front_inner','rear_blue','rear_green','receiver','tesla']);
+  assert.deepEqual(on(.55),['front_center','front_inner','front_outer','rear_blue','rear_green']);
+  assert.deepEqual(on(.8),['rear_blue','rear_green']);
   model.setControllerActivity({emitter:false,tesla:false,battery:'discharging'});
-  assert.deepEqual(on(.3),['battery_discharge','front_center','front_inner','rear_green','receiver']);
-  assert.deepEqual(on(.6),['battery_discharge_dim','front_center','front_inner','front_outer','rear_blue']);
-  assert.deepEqual(on(.85),['battery_discharge_dim','rear_blue']);
-  model.setControllerActivity({fast:true});assert.ok(on(.3).includes('rear_blue'));
+  assert.deepEqual(on(.3),['battery_discharge','front_center','front_inner','rear_blue','rear_green','receiver']);
+  assert.deepEqual(on(.6),['battery_discharge_dim','front_center','front_inner','front_outer','rear_blue','rear_green']);
+  assert.deepEqual(on(.85),['battery_discharge_dim','rear_blue','rear_green']);
+  model.setControllerActivity({fast:true});
+  assert.ok(on(.3).includes('front_outer'));
+  assert.equal(w.DFM_DATA.textures['dimensionalflux:block/dimensional_controller_rear_indicators_animated@glow'].meta.frametime,7);
   for(const state of ['off','idle']){const quiet=w.DFMViewer.build(a,state);quiet.animate(.1);Object.keys(a.flux.indicators).forEach((n,i)=>assert.equal(quiet.root.children[1+i].visible,false,state+' '+n));}
 });
 test('Controller only shows light controls while transferring',()=>{
@@ -212,7 +214,23 @@ test('Battery status lights blink only in the direction of transfer',()=>{
   assert.deepEqual(Array.from(a.models.idle).slice(1),[light('charge'),light('discharge'),light('module')]);
   assert.deepEqual(Array.from(a.models.charging).slice(1),[light('charge_active'),light('discharge'),light('module_active')]);
   assert.deepEqual(Array.from(a.models.discharging).slice(1),[light('charge'),light('discharge_active'),light('module_active')]);
-  assert.equal(w.DFM_DATA.textures[light('lights_active').replace('block/dimensional_battery_indicator_','block/dimensional_battery_indicator_')]?.meta?.frametime??10,10);
+  assert.equal(w.DFM_DATA.textures[light('lights_active')+'@glow'].meta.frametime,10);
+  assert.equal(w.DFM_DATA.textures['dimensionalflux:block/dimensional_battery_rear_indicators_animated@glow'].meta.frametime,7);
+});
+test('the Emitter, Receiver and Tesla use emissive seven-tick transfer lights only in the active state',()=>{
+  const {catalog,geometries,textures}=dataRuntime().window.DFM_DATA;
+  for(const [id,suffix] of [
+    ['dimensional_emitter','indicators'],
+    ['dimensional_receiver','indicators'],
+    ['tesla_broadcaster','indicator_lights_active']
+  ]){
+    const asset=catalog.find(entry=>entry.id===id);
+    const sprite='dimensionalflux:block/'+id+'_'+suffix+'@glow';
+    const stateTextures=state=>asset.models[state].flatMap(model=>Object.values(geometries[model].materials));
+    assert.ok(stateTextures('active').includes(sprite),id);
+    assert.ok(!stateTextures('idle').includes(sprite),id);
+    assert.equal(textures[sprite].meta.frametime,7,id);
+  }
 });
 test('receiver servo has full side turns, held poses and smooth transitions rather than continuous oscillation',()=>{
   const ctx={window:{}};vm.runInNewContext(read('flux-motion.js'),ctx);const servo=ctx.window.DF_FLUX_MOTION.receiver();

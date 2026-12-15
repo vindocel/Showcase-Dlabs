@@ -207,7 +207,7 @@
         for(const name of ['emitter','receiver','tesla','battery','battery_discharge'])lights[name].visible=running&&bright&&!!lit[name];
         lights.battery_discharge_dim.visible=discharging&&!bright;
         lights.front_center.visible=running&&front<3;lights.front_inner.visible=running&&front>0&&front<3;lights.front_outer.visible=running&&front===2;
-        const green=Math.floor(clock/10)%2===0;lights.rear_green.visible=running&&green;lights.rear_blue.visible=running&&!green;
+        lights.rear_green.visible=running;lights.rear_blue.visible=running;
       }
       if(emitterParts){
         const poses=emitterMotion.sample(seconds,state==='active');
