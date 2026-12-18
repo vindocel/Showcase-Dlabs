@@ -1178,6 +1178,7 @@
     "guide.dimensionalflux.start.h.guide": "This guide",
     "guide.dimensionalflux.start.guide": "Turn the pages with the arrows, the ←→ keys or the mouse wheel; the cyan ribbon at the top goes back to the contents. Underlined names show the item when you hover them. Craft the guide with a Book and a Dimensional Flux Shard:",
     "guide.dimensionalflux.chapter.materials": "Materials",
+    "guide.dimensionalflux.mod.miner": "Dimensional Flux Miner",
     "guide.dimensionalflux.materials.h.ore": "Dimensional Flux Ore",
     "guide.dimensionalflux.materials.ore": "The Dimensional Flux Shard grows in small veins of 2 to 8 blocks, about as rare as diamonds. Look in stone from Y 16 down to −16 and in deepslate from Y 0 to the bottom, most often between −58 and −50.",
     "guide.dimensionalflux.materials.h.mining": "Mining",
@@ -1204,6 +1205,7 @@
     "guide.dimensionalflux.networks.distribution": "In Network Options, §bPriority§r serves each receiver in turn with all it asks for. §bShare§r splits what is left between receivers of the same priority in proportion to what they ask for, so nobody starves when energy is short.",
     "guide.dimensionalflux.networks.delete": "In Choose Network, hold Shift and click the trash button to open the confirmation. In Network Options, press Shift twice, then click the trash button. Confirm the network name before deleting it. Only the owner or a super administrator can delete a network. Its devices are unlinked and its batteries keep their stored energy.",
     "guide.dimensionalflux.chapter.emitter": "Dimensional Emitter",
+    "guide.dimensionalflux.mod.reactors": "Bigger Reactors Rework",
     "guide.dimensionalflux.emitter.about": "Takes energy from the block it is mounted on and sends it into its network.",
     "guide.dimensionalflux.emitter.h.mounting": "Mounting",
     "guide.dimensionalflux.emitter.mounting": "Place it against a generator, battery or any block that gives Forge Energy. It uses only the face it touches. On a floor or ceiling its front follows the direction you were looking.",
@@ -1310,7 +1312,6 @@
     "guide.items.dimensionalflux:dimensional_controller": "Dimensional Controller",
     "guide.items.dimensionalflux:dimensional_core": "Dimensional Core",
     "guide.items.dimensionalflux:dimensional_emitter": "Dimensional Emitter",
-    "guide.items.dimensionalflux:dimensional_flux_shard": "Dimensional Flux Shard",
     "guide.items.dimensionalflux:dimensional_receiver": "Dimensional Receiver",
     "guide.items.dimensionalflux:guide_book": "Dimensional Flux Guide",
     "guide.items.dimensionalflux:tesla_broadcaster": "Tesla Broadcaster",
@@ -1455,7 +1456,10 @@
     "flux.lights.on": "On",
     "flux.lights.off": "Off",
     "flux.lights.help": "Each upper lens lights while that kind of device transfers through the network. The battery lens blinks green when batteries charge and red when they discharge. The lower lights run twice as fast while inventory charging is on.",
-    "flux.particles.tesla_help": "Show energy particles and the Tesla’s electrical arcs. The block and charge gauge keep animating."
+    "flux.particles.tesla_help": "Show energy particles and the Tesla’s electrical arcs. The block and charge gauge keep animating.",
+    "guide.items.c:gems/dimensional_flux_shard": "Dimensional Flux Shard",
+    "items.c:gems/dimensional_flux_shard": "Dimensional Flux Shard",
+    "guide.items.steelframe:dimensional_flux_shard": "Dimensional Flux Shard"
   },
   "references": {
     "aliases": {
@@ -1511,7 +1515,7 @@
       "minecraft:comparator": [
         "comparator"
       ],
-      "dimensionalflux:dimensional_flux_shard": [
+      "steelframe:dimensional_flux_shard": [
         "shards",
         "shard"
       ],

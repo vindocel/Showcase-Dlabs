@@ -74,8 +74,8 @@ test('published HTML contains default English text and localized accessibility a
 
 test('dimensional tanks have self-contained 3D assets, localized names and guide recipes', async()=>{
   const context=runtime({en,pt},'?lang=pt');
-  for(const file of ['assets.js','guide-data.js','guide-references.js','localize-data.js'])vm.runInNewContext(await readFile(new URL(file,root),'utf8'),context);
-  const data=context.window.DFM_DATA,guide=context.window.DFM_GUIDE;
+  for(const file of ['assets.js','guide-data.js','guide-icons.js','guide-references.js','localize-data.js'])vm.runInNewContext(await readFile(new URL(file,root),'utf8'),context);
+  const data=context.window.DFM_DATA,guide=context.window.DFM_GUIDE,icons=context.window.DFM_ICONS;
   const chapter=guide.chapters.find(c=>c.id==='tanks');
   assert.ok(chapter);assert.equal(chapter.blocks.filter(b=>b.type==='recipe').length,2);
   for(const [id,name] of [['dimensional_tank','Tanque Dimensional'],['dimensional_dual_tank','Tanque Dimensional Duplo']]){
@@ -93,7 +93,15 @@ test('dimensional tanks have self-contained 3D assets, localized names and guide
     assert.equal(guide.recipes[id].result.id,'dimensionalfluxminer:'+id);
     assert.ok(chapter.blocks.some(b=>b.type==='recipe'&&b.id===id));
   }
-  assert.equal(guide.recipes.dimensional_dual_tank.pattern.join(''),'ESETCTESE');
+  assert.equal(guide.version,'0.3.1');
+  assert.equal(guide.recipes.dimensional_dual_tank.pattern.join(''),'EFETCTEFE');
+  assert.equal(guide.recipes.quantum_core_dimensional_block,undefined);
+  for(const id of ['quantum_core','miner_terminal','basic_dimensional_core','dimensional_tank','dimensional_dual_tank']){
+    const keys=Object.values(guide.recipes[id].key);
+    assert.ok(keys.some(v=>v.tag==='c:gems/dimensional_flux_shard'),id);
+  }
+  assert.equal(guide.names['c:gems/dimensional_flux_shard'],'Fragmento de Fluxo Dimensional');
+  assert.equal(icons['c:gems/dimensional_flux_shard'],'icons/steelframe_dimensional_flux_shard.png');
   assert.match(pt.messages['guide.dimensionalfluxminer.tanks.dual'],/128 000/);
   assert.match(en.messages['guide.dimensionalfluxminer.tanks.dual'],/128/);
 });

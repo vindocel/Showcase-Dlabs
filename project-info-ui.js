@@ -12,7 +12,10 @@
   function renderCounts() {
     if (!total) return;
     const sum = api.totalDownloads(counts.curseforge, counts.modrinth);
-    total.textContent = sum === null ? '—' : format(sum);
+    const text = sum === null ? '—' : format(sum), previous = String(total.textContent || '').trim();
+    total.textContent = text;
+    // A fresh total that differs from the one already shown gets a short pop (not on first paint).
+    if (previous && previous !== '—' && previous !== text && total.classList) { total.classList.remove('count-updated'); void total.offsetWidth; total.classList.add('count-updated'); }
   }
   function applyCurseForge(info) {
     if (info?.projectId !== curseforgeId) return false;

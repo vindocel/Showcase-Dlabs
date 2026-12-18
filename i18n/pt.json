@@ -1178,6 +1178,7 @@
     "guide.dimensionalflux.start.h.guide": "Este guia",
     "guide.dimensionalflux.start.guide": "Vire as páginas com as setas, as teclas ←→ ou a roda do mouse; a fita ciano no alto volta ao sumário. Nomes sublinhados mostram o item ao passar o mouse. Fabrique o guia com um Livro e um Fragmento de Fluxo Dimensional:",
     "guide.dimensionalflux.chapter.materials": "Materiais",
+    "guide.dimensionalflux.mod.miner": "Dimensional Flux Miner",
     "guide.dimensionalflux.materials.h.ore": "Minério de Fluxo Dimensional",
     "guide.dimensionalflux.materials.ore": "O Fragmento de Fluxo Dimensional nasce em veios pequenos de 2 a 8 blocos, mais ou menos tão raros quanto diamante. Procure na pedra do Y 16 até o −16 e na ardósia do Y 0 até o fundo, com mais frequência entre −58 e −50.",
     "guide.dimensionalflux.materials.h.mining": "Mineração",
@@ -1204,6 +1205,7 @@
     "guide.dimensionalflux.networks.distribution": "Em Opções da Rede, §bPrioridade§r atende cada receptor na vez dele com tudo o que pede. §bCompartilhar§r divide o que sobra entre receptores da mesma prioridade, na proporção do que cada um pede, para ninguém passar fome quando falta energia.",
     "guide.dimensionalflux.networks.delete": "Em Escolher Rede, segure Shift e clique na lixeira para abrir a confirmação. Em Opções de Rede, pressione Shift duas vezes e clique na lixeira. Confira o nome da rede antes de confirmar. Somente o dono ou um superadministrador pode excluir a rede. Os dispositivos são desvinculados e as baterias mantêm a energia armazenada.",
     "guide.dimensionalflux.chapter.emitter": "Emissor Dimensional",
+    "guide.dimensionalflux.mod.reactors": "Bigger Reactors Rework",
     "guide.dimensionalflux.emitter.about": "Tira energia do bloco onde está preso e manda para a rede.",
     "guide.dimensionalflux.emitter.h.mounting": "Instalação",
     "guide.dimensionalflux.emitter.mounting": "Coloque encostado num gerador, bateria ou qualquer bloco que forneça Forge Energy. Ele usa só a face que toca. No chão ou no teto, a frente segue a direção para onde você olhava.",
@@ -1310,7 +1312,6 @@
     "guide.items.dimensionalflux:dimensional_controller": "Controlador Dimensional",
     "guide.items.dimensionalflux:dimensional_core": "Núcleo Dimensional",
     "guide.items.dimensionalflux:dimensional_emitter": "Emissor Dimensional",
-    "guide.items.dimensionalflux:dimensional_flux_shard": "Fragmento de Fluxo Dimensional",
     "guide.items.dimensionalflux:dimensional_receiver": "Receptor Dimensional",
     "guide.items.dimensionalflux:guide_book": "Guia do Dimensional Flux",
     "guide.items.dimensionalflux:tesla_broadcaster": "Transmissor Tesla",
@@ -1455,7 +1456,10 @@
     "flux.lights.on": "Ligado",
     "flux.lights.off": "Desligado",
     "flux.lights.help": "Cada lente de cima acende enquanto aquele tipo de dispositivo transfere energia pela rede. A lente da bateria pisca em verde quando as baterias carregam e em vermelho quando descarregam. As luzes de baixo ficam duas vezes mais rápidas com o carregamento de inventário ligado.",
-    "flux.particles.tesla_help": "Mostre as partículas de energia e os raios do Tesla. O bloco e o indicador de carga continuam animados."
+    "flux.particles.tesla_help": "Mostre as partículas de energia e os raios do Tesla. O bloco e o indicador de carga continuam animados.",
+    "guide.items.c:gems/dimensional_flux_shard": "Fragmento de Fluxo Dimensional",
+    "items.c:gems/dimensional_flux_shard": "Fragmento de Fluxo Dimensional",
+    "guide.items.steelframe:dimensional_flux_shard": "Fragmento de Fluxo Dimensional"
   },
   "references": {
     "aliases": {
@@ -1536,7 +1540,7 @@
       "minecraft:obsidian": [
         "obsidiana"
       ],
-      "dimensionalflux:dimensional_flux_shard": [
+      "steelframe:dimensional_flux_shard": [
         "fragmentos",
         "fragmento"
       ],

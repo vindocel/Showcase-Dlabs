@@ -1,5 +1,5 @@
 // References are editorial: only items that help explain an action or mechanic.
-// Mirror of GuideReferences.POLICY in Dimensional Flux Miner (production).
+// Mirror of DfmGuide.REFERENCES in Dimensional Flux Miner (production).
 (() => {
   const ids=list=>new Set(list.map(id=>id.includes(':')?id:'dimensionalfluxminer:'+id));
   window.DFM_REFERENCE_POLICY=Object.fromEntries(Object.entries({

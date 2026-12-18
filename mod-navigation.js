@@ -12,6 +12,8 @@
     // The Bigger Reactors Rework page is under construction and has no guide yet.
     { id: 'brr', name: 'Bigger Reactors Rework', home: 'brr.html', guide: null, icon: 'branding/bigger-reactors-rework-symbol.svg?v=3' }
   ];
+  // A drawn chevron: the ⌄ character sat below the text baseline and read as a letter v.
+  const CHEVRON = '<svg viewBox="0 0 12 12" width="10" height="10" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M2.5 4.5 6 8l3.5-3.5"/></svg>';
   const links = [...nav.children];
   const menus = [];
   function closeAll(except) { menus.forEach(menu => { if (menu !== except) menu.close(); }); }
@@ -20,7 +22,7 @@
     const button = document.createElement('button'); button.type = 'button'; button.className = 'mod-menu-toggle';
     button.textContent = t(guide ? 'ui.complete_guide' : 'nav.explore_mods');
     button.classList.toggle('nav-current', guide === currentGuide);
-    const chevron = document.createElement('span'); chevron.textContent = '⌄'; chevron.setAttribute('aria-hidden', 'true'); button.append(chevron);
+    const chevron = document.createElement('span'); chevron.className = 'chevron'; chevron.innerHTML = CHEVRON; chevron.setAttribute('aria-hidden', 'true'); button.append(chevron);
     const panel = document.createElement('div'); panel.className = 'mod-menu-panel'; panel.id = guide ? 'mod-guides-menu' : 'mod-explore-menu'; panel.hidden = true; panel.setAttribute('role', 'menu'); panel.setAttribute('aria-label', button.textContent);
     button.setAttribute('aria-haspopup', 'menu'); button.setAttribute('aria-expanded', 'false'); button.setAttribute('aria-controls', panel.id);
     const options = projects.filter(project => !guide || project.guide).map(project => {
@@ -76,6 +78,14 @@
     const picker = actionsBar.querySelector('.language-picker');
     const square = discordLink('discord-link', false);
     picker ? actionsBar.insertBefore(square, picker) : actionsBar.append(square);
+    // On small screens GitHub becomes a square icon too, right before the Discord one.
+    if (github) {
+      const githubSquare = document.createElement('a'); githubSquare.className = 'discord-link github-square';
+      githubSquare.href = github.href; githubSquare.target = '_blank'; githubSquare.rel = 'noopener noreferrer';
+      githubSquare.setAttribute('aria-label', 'GitHub'); githubSquare.title = 'GitHub';
+      githubSquare.append(github.querySelector('.link-icon').cloneNode(true));
+      actionsBar.insertBefore(githubSquare, square);
+    }
   }
 
   // Small screens: a single hamburger button opens a panel with collapsible sections (mods, guides, language).
@@ -92,7 +102,7 @@
   const sections = [];
   function section(label, build, current) {
     const wrap = el('div', 'mobile-section'), head = el('button', 'mobile-section-toggle'), body = el('div', 'mobile-section-body'), content = el('div', 'mobile-section-content');
-    head.type = 'button'; head.setAttribute('aria-expanded', 'false'); const chevron = el('span', 'mobile-chevron', '⌄'); chevron.setAttribute('aria-hidden', 'true'); head.append(el('span', '', label), chevron);
+    head.type = 'button'; head.setAttribute('aria-expanded', 'false'); const chevron = el('span', 'mobile-chevron chevron'); chevron.innerHTML = CHEVRON; chevron.setAttribute('aria-hidden', 'true'); head.append(el('span', '', label), chevron);
     if (current) head.classList.add('nav-current');
     build(content); body.append(content); body.inert = true; wrap.append(head, body); list.append(wrap);
     const item = { set(open) { wrap.classList.toggle('open', open); head.setAttribute('aria-expanded', String(open)); body.inert = !open; } };
@@ -120,7 +130,6 @@
     });
     c.append(option);
   }));
-  if (links[3]) { const github = links[3].cloneNode(true); github.className = 'mobile-link mobile-plain mobile-github'; list.append(github); }
   function setOpen(open) {
     drawer.classList.toggle('open', open); drawer.setAttribute('aria-hidden', String(!open)); drawer.inert = !open;
     toggle.setAttribute('aria-expanded', String(open)); toggle.setAttribute('aria-label', t(open ? 'ui.close_menu' : 'ui.open_menu'));

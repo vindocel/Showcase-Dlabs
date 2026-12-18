@@ -846,7 +846,8 @@
       camera.lookAt(target);
     }
     function resize() { const w = canvasHost.clientWidth, h = canvasHost.clientHeight; renderer.setSize(w, h, false); camera.aspect = w / Math.max(1, h); camera.updateProjectionMatrix(); }
-    let last = performance.now(), angle = 0, clock = 0, playing = true;
+    // Starts paused when the visitor asked the system to reduce motion; the Play button still works.
+    let last = performance.now(), angle = 0, clock = 0, playing = !matchMedia('(prefers-reduced-motion: reduce)').matches;
     renderer.setAnimationLoop(now => {
       const seconds = Math.min(.25, (now - last) / 1000); last = now;
       const ticks = now / 50;

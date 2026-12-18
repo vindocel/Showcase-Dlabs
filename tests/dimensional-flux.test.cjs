@@ -385,7 +385,20 @@ test('Flux guide follows the in-game book: 12 chapters, localized texts, recipes
     for(const block of guide.chapters.flatMap(c=>c.blocks)){
       if(block.type==='recipe'){const r=guide.recipes[block.id];assert.ok(r,block.id);assert.ok(ctx.window.DFM_ICONS[r.result.id],r.result.id);}
       if(block.url)assert.match(block.url,/^https:\/\/www\.curseforge\.com\/minecraft\/mc-mods\//);
+      if(block.title)assert.doesNotMatch(block.title,/^i18n:/);
     }
+    for(const id of ['guide_book','dimensional_core','dimensional_block','dimensional_configurator']){
+      const r=guide.recipes[id];
+      const inputs=[...Object.values(r.key||{}),...(r.ingredients||[])];
+      assert.ok(inputs.some(v=>v.item==='steelframe:dimensional_flux_shard'),id);
+    }
+    assert.ok(guide.names['steelframe:dimensional_flux_shard']);
+    assert.equal(ctx.window.DFM_ICONS['steelframe:dimensional_flux_shard'],'icons/steelframe_dimensional_flux_shard.png');
+    for(const key of ['start.path','materials.ore','materials.block']){
+      assert.ok(ctx.window.DFM_REFERENCE_POLICY[key].has('steelframe:dimensional_flux_shard'),key);
+    }
+    assert.equal(guide.chapters.find(c=>c.id==='materials').blocks.find(b=>b.url).title,'Dimensional Flux Miner');
+    assert.equal(guide.chapters.find(c=>c.id==='emitter').blocks.find(b=>b.url).title,'Bigger Reactors Rework');
     for(const asset of ctx.window.DFM_DATA.catalog)assert.ok(chapters.includes(asset.guide),asset.id);
   }
   assert.match(pt.messages['guide.dimensionalflux.battery.about'],/energia/);
