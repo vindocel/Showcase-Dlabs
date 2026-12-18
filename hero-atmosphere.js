@@ -28,6 +28,14 @@
   uniform vec3 pointer;     // CSS px (y up), z = presence 0..1
 
   float hash(vec2 p) { p = fract(p * vec2(123.34, 456.21)); p += dot(p, p + 45.32); return fract(p.x * p.y); }
+  // Integer hash for the glints: the same arithmetic runs in JavaScript (glintAt), so the electric arcs can find
+  // exactly where each glint is.
+  uint ihash(uint x, uint y, uint z) {
+    uint h = x * 1664525u + y * 1013904223u + z * 2654435761u;
+    h ^= h >> 16; h *= 0x7feb352du; h ^= h >> 15; h *= 0x846ca68bu; h ^= h >> 16;
+    return h;
+  }
+  float cellHash(vec2 id, uint salt) { return float(ihash(uint(id.x), uint(id.y), salt)) / 4294967295.0; }
 
   // Two slow, crossing ribbons of light.
   float ribbon(vec2 q, float t, float offset) {
@@ -59,9 +67,8 @@
 
     float cell = 26.0;
     vec2 id = floor(css / cell);
-    vec2 f = fract(css / cell);
-    float pick = hash(id);
-    vec2 spot = 0.2 + 0.6 * vec2(hash(id + 7.1), hash(id + 3.7));
+    float pick = cellHash(id, 1u);
+    vec2 spot = 0.2 + 0.6 * vec2(cellHash(id, 2u), cellHash(id, 3u));
     // Square, pixel-like glints (Minecraft style): distance measured as the larger of the two axes, snapped to
     // whole CSS pixels, so each glint is a crisp little block with a fainter square halo.
     vec2 offset = floor(css) - floor((id + spot) * cell);
@@ -161,4 +168,107 @@
   addEventListener('load', layout);
   layout(); wake();
   requestAnimationFrame(() => canvas.classList.add('is-ready'));
+
+  /* Dimensional Flux only: small electric arcs jump from the cursor to the nearest glints, since the mod is about
+     sending energy. The glint positions come from the same integer hash as the shader, so each arc lands on a real
+     glint. Pixel-snapped, short-lived and drawn on a 2D canvas above the light; off for touch and reduced motion. */
+  if (document.body.dataset.mod !== 'flux') return;
+  const CELL = 26, REACH = 170;
+  function ihash(x, y, z) {
+    let h = (Math.imul(x, 1664525) + Math.imul(y, 1013904223) + Math.imul(z, 2654435761 | 0)) >>> 0;
+    h ^= h >>> 16; h = Math.imul(h, 0x7feb352d) >>> 0; h ^= h >>> 15; h = Math.imul(h, 0x846ca68b) >>> 0; h ^= h >>> 16;
+    return h >>> 0;
+  }
+  const h01 = (x, y, z) => Math.fround(Math.fround(ihash(x, y, z)) / 4294967295);
+  function glintAt(ix, iy) {
+    if (ix < 0 || iy < 0 || h01(ix, iy, 1) < 0.8) return null;
+    return { x: Math.floor((ix + 0.2 + 0.6 * h01(ix, iy, 2)) * CELL), y: Math.floor((iy + 0.2 + 0.6 * h01(ix, iy, 3)) * CELL), key: ix + ':' + iy };
+  }
+  function nearestGlints(px, py, count) {
+    const found = [], r = Math.ceil(REACH / CELL), cx = Math.floor(px / CELL), cy = Math.floor(py / CELL);
+    for (let iy = cy - r; iy <= cy + r; iy++) for (let ix = cx - r; ix <= cx + r; ix++) {
+      const g = glintAt(ix, iy); if (!g) continue;
+      const d = Math.hypot(g.x - px, g.y - py); if (d > 40 && d < REACH) found.push({ ...g, d });
+    }
+    // The nearest few, in a slightly random order, so the arcs hop between neighbouring glints.
+    return found.sort((a, b) => a.d - b.d).slice(0, 4).sort(() => Math.random() - 0.5).slice(0, count);
+  }
+
+  const arcs = document.createElement('canvas'); arcs.className = 'hero-arcs'; arcs.setAttribute('aria-hidden', 'true');
+  canvas.after(arcs);
+  const ctx = arcs.getContext('2d');
+  const accent = root.getPropertyValue('--accent').trim() || '#52d9db';
+  const violet = '#b38cff'; // a lighter --violet, so the purple arcs read as bright as the blue ones
+  let dpr = 1, cssW = 0, cssH = 0;
+  function sizeArcs() {
+    cssW = canvas.clientWidth; cssH = canvas.clientHeight; dpr = Math.min(devicePixelRatio || 1, 2);
+    arcs.style.top = canvas.style.top; arcs.style.height = canvas.style.height;
+    arcs.width = Math.round(cssW * dpr); arcs.height = Math.round(cssH * dpr);
+  }
+  new ResizeObserver(sizeArcs).observe(canvas); sizeArcs();
+
+  // A bolt: midpoint displacement from cursor to glint, snapped to whole pixels for a blocky look.
+  function bolt(x1, y1, x2, y2, rough) {
+    let points = [[x1, y1], [x2, y2]];
+    for (let pass = 0; pass < 4; pass++) {
+      const next = [points[0]];
+      for (let i = 1; i < points.length; i++) {
+        const [ax, ay] = points[i - 1], [bx, by] = points[i], len = Math.hypot(bx - ax, by - ay);
+        const off = (Math.random() - 0.5) * len * rough;
+        next.push([(ax + bx) / 2 + (-(by - ay) / (len || 1)) * off, (ay + by) / 2 + ((bx - ax) / (len || 1)) * off], points[i]);
+      }
+      points = next;
+    }
+    return points.map(([x, y]) => [Math.round(x), Math.round(y)]);
+  }
+  // The arcs stay inside the hero band: below the header line and above the strip that follows the hero.
+  const header = document.querySelector('.site-header');
+  const band = { top: 0, bottom: 0 };
+  function measureBand() {
+    const c = arcs.getBoundingClientRect(), h = hero.getBoundingClientRect();
+    const next = hero.nextElementSibling?.getBoundingClientRect();
+    band.top = Math.max(0, (header ? header.getBoundingClientRect().bottom : h.top) - c.top) + 6;
+    band.bottom = Math.min(c.height, (next && next.top > h.top ? Math.min(h.bottom, next.top) : h.bottom) - c.top) - 6;
+  }
+  const inBand = y => y >= band.top && y <= band.bottom; // y measured from the top (2D canvas coordinates)
+  const live = [];
+  let lastSpawn = 0, lastMove = 0, arcFrame = 0;
+  function spawn(now) {
+    const targets = nearestGlints(pointer.x, pointer.y, 6).filter(g => inBand(cssH - g.y)).slice(0, Math.random() < 0.3 ? 2 : 1);
+    // Mostly the mod's blue, now and then a purple arc (the title runs from blue to purple too).
+    targets.forEach(g => { if (!live.some(a => a.key === g.key)) live.push({ key: g.key, x: g.x, y: cssH - g.y, born: now, life: 260 + Math.random() * 160, color: Math.random() < 0.3 ? violet : accent }); });
+  }
+  function stroke(points, width, style, alpha) {
+    ctx.globalAlpha = alpha; ctx.strokeStyle = style; ctx.lineWidth = width; ctx.beginPath();
+    points.forEach(([x, y], i) => (i ? ctx.lineTo(x, y) : ctx.moveTo(x, y))); ctx.stroke();
+  }
+  function arcLoop(now) {
+    arcFrame = 0;
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0); ctx.clearRect(0, 0, cssW, cssH);
+    measureBand();
+    const inside = pointer.target > 0 && !reduced.matches && inBand(cssH - pointer.y);
+    if (inside && now - lastMove < 450 && now - lastSpawn > 110) { lastSpawn = now; spawn(now); }
+    const cx = Math.round(pointer.x), cy = Math.round(cssH - pointer.y);
+    ctx.save(); ctx.beginPath(); ctx.rect(0, band.top, cssW, Math.max(0, band.bottom - band.top)); ctx.clip();
+    ctx.globalCompositeOperation = 'lighter'; ctx.lineJoin = 'miter'; ctx.lineCap = 'square';
+    for (let i = live.length - 1; i >= 0; i--) {
+      const a = live[i], age = (now - a.born) / a.life;
+      if (age >= 1 || !inside) { live.splice(i, 1); continue; }
+      const fade = (1 - age) * (0.65 + Math.random() * 0.35); // flicker
+      const points = bolt(cx, cy, a.x, a.y, 0.28);
+      stroke(points, 4, a.color, 0.16 * fade);
+      stroke(points, 2, a.color, 0.45 * fade);
+      stroke(points, 1, '#ffffff', 0.85 * fade);
+      if (Math.random() < 0.35) { const mid = points[Math.floor(points.length / 2)]; stroke(bolt(mid[0], mid[1], mid[0] + (Math.random() - 0.5) * 40, mid[1] + (Math.random() - 0.5) * 40, 0.4), 1, a.color, 0.5 * fade); }
+      ctx.globalAlpha = fade; ctx.fillStyle = '#ffffff'; ctx.fillRect(a.x - 2, a.y - 2, 4, 4); // the glint lights up
+      ctx.globalAlpha = 0.35 * fade; ctx.fillStyle = a.color; ctx.fillRect(a.x - 4, a.y - 4, 8, 8);
+    }
+    ctx.restore(); ctx.globalAlpha = 1; ctx.globalCompositeOperation = 'source-over';
+    if (live.length || (inside && now - lastMove < 450)) arcFrame = requestAnimationFrame(arcLoop);
+  }
+  addEventListener('pointermove', event => {
+    if (event.pointerType === 'touch' || reduced.matches) return;
+    lastMove = performance.now();
+    if (!arcFrame) arcFrame = requestAnimationFrame(arcLoop);
+  }, { passive: true });
 })();

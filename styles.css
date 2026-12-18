@@ -173,3 +173,6 @@ select{background:#1a2a40;border-color:#3b557a;color:#c5d6ed}.inspector[data-kin
 .controller-light-title{font:11px var(--font);letter-spacing:0;text-transform:none;color:#a9b6c7;margin:14px 0 7px}
 .state-dot[data-state=wrench]{background:conic-gradient(#52d9db,#c6a5ff,#ffd166,#4fe08a,#52d9db);box-shadow:0 0 0 3px #ffffff14}
 .state-dot[data-state=locked]{background:#e0b44c;box-shadow:0 0 0 3px #e0b44c22}
+/* Dimensional Flux hero: electric arcs from the cursor to the glints (hero-atmosphere.js). */
+.hero-arcs{position:absolute;left:0;width:100%;z-index:0;pointer-events:none}
+@media(prefers-reduced-motion:reduce){.hero-arcs{display:none}}
