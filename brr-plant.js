@@ -4,7 +4,7 @@
   'use strict';
   const BRR = 'biggerreactorsrework:';
   const PATTERNS = ['CHECKER', 'GRID2', 'GRID3'];
-  const INLETS = new Set(['REACTOR_COLD_IN', 'TURBINE_STEAM_IN', 'EXCHANGER_HOT_IN', 'EXCHANGER_WATER_IN']);
+  const INLETS = new Set(['REACTOR_COLD_IN', 'TURBINE_STEAM_IN', 'EXCHANGER_HOT_IN', 'EXCHANGER_WATER_IN', 'BATTERY_INPUT']);
   const jdiv = (a, b) => Math.trunc(a / b);
   const key = (x, y, z) => x + ',' + y + ',' + z;
 
@@ -168,7 +168,23 @@
     };
   }
 
-  const api = { decode, plantLayout };
+  /** One machine of the guide: its shell plus the listed parts [x, y, z, block, port state]. */
+  const ROLES = { 'reactor_coolant_port inlet': 'REACTOR_COLD_IN', 'reactor_coolant_port outlet': 'REACTOR_HOT_OUT',
+    'turbine_fluid_port inlet': 'TURBINE_STEAM_IN', 'turbine_fluid_port outlet': 'TURBINE_WATER_OUT',
+    'heat_exchanger_fluid_port hot,inlet': 'EXCHANGER_HOT_IN', 'heat_exchanger_fluid_port hot,outlet': 'EXCHANGER_COLD_OUT',
+    'heat_exchanger_fluid_port water,inlet': 'EXCHANGER_WATER_IN', 'heat_exchanger_fluid_port water,outlet': 'EXCHANGER_STEAM_OUT',
+    'battery_energy_port inlet': 'BATTERY_INPUT', 'battery_energy_port outlet': 'BATTERY_OUTPUT' };
+  function structure({ kind, size, parts: list }) {
+    const parts = new Map(), ports = [];
+    shell(size, BRR + (kind === 'exchanger' ? 'heat_exchanger' : kind) + '_casing', parts);
+    for (const [x, y, z, block, state = ''] of list) {
+      parts.set(key(x, y, z), [block, state]);
+      const role = ROLES[block.split(':')[1] + ' ' + state]; if (role) ports.push([role, [x, y, z]]);
+    }
+    return { machines: [{ layout: { kind, size, parts, ports }, offset: [0, 0, 0] }], connections: [] };
+  }
+
+  const api = { decode, plantLayout, structure };
   if (typeof module !== 'undefined' && module.exports) { module.exports = api; return; }
   window.BRR_PLANT = api;
 
@@ -185,11 +201,14 @@
   const AXIS = { down: 1, up: 1, north: 2, south: 2, west: 0, east: 0 };
   const POSITIVE = { down: false, up: true, north: false, south: true, west: false, east: true };
   const GLASS_FOR = { [BRR + 'reactor_casing']: BRR + 'reactor_glass', [BRR + 'turbine_casing']: BRR + 'turbine_glass',
-    [BRR + 'heat_exchanger_casing']: BRR + 'heat_exchanger_glass' };
+    [BRR + 'heat_exchanger_casing']: BRR + 'heat_exchanger_glass', [BRR + 'battery_casing']: BRR + 'battery_glass' };
   const GLASS = new Set(Object.values(GLASS_FOR));
   const CASINGS = new Set(Object.keys(GLASS_FOR));
   const ROTOR = new Set([BRR + 'turbine_rotor_shaft', BRR + 'turbine_rotor_blade']);
   const CHANNELS = { [BRR + 'heat_exchanger_condenser_channel']: 'hot_channel', [BRR + 'heat_exchanger_evaporator_channel']: 'cold_channel' };
+  const TERMINALS = { [BRR + 'reactor_terminal']: 'reactor', [BRR + 'heat_exchanger_terminal']: 'heat_exchanger',
+    [BRR + 'turbine_terminal']: 'turbine', [BRR + 'battery_terminal']: 'battery' };
+  const GAUGE_Z = .72; // model pixels: in front of the screen's background, inside the recess
   const SEE_THROUGH = new Set([...GLASS, BRR + 'reactor_fuel_rod', BRR + 'reactor_manifold', ...Object.keys(CHANNELS),
     'minecraft:glass', 'minecraft:ice', ...ROTOR]);
   // Fills shown in the plant: the mod draws live levels; a running plant is shown with both phases present.
@@ -205,6 +224,8 @@
   async function start() {
     const root = document.querySelector('#plant-viewer');
     if (!root) return;
+    // Another build pasted in the same tab: start over with the new link.
+    addEventListener('hashchange', () => location.reload());
     const status = document.querySelector('#plant-status');
     let payload, plant;
     try { payload = await decode(location.hash); plant = plantLayout(payload); } catch {
@@ -235,8 +256,8 @@
     box.append(list);
   }
 
-  function materials(machines) {
-    const box = document.querySelector('#plant-materials'); if (!box) return;
+  function materials(box, machines) {
+    if (!box) return;
     box.querySelectorAll('section').forEach(section => section.remove());
     const total = new Map();
     for (const { kind, size, blocks } of machines) {
@@ -255,7 +276,7 @@
   function table(counts) {
     const list = document.createElement('ul'); list.className = 'plant-material-list';
     [...counts.entries()].sort((a, b) => b[1] - a[1]).forEach(([block, count]) => {
-      const item = document.createElement('li'); const name = document.createElement('span'); name.textContent = blockName(block);
+      const item = document.createElement('li'); item.dataset.block = block; const name = document.createElement('span'); name.textContent = blockName(block);
       const amount = document.createElement('strong'); amount.textContent = nf.format(count) + '×'; item.append(name, amount); list.append(item);
     });
     return list;
@@ -301,16 +322,16 @@
   }
   const shadeOf = n => Math.min(1, n.x * n.x * .6 + n.y * n.y * ((3 + n.y) / 4) + n.z * n.z * .8);
 
-  /** Collects quads into one buffer per texture and look, then turns them into meshes. */
+  /** Collects quads into one buffer per texture, look and layer, then turns them into meshes. */
   class Builder {
     constructor(materialFor) { this.buckets = new Map(); this.materialFor = materialFor; }
-    bucket(texture, look) {
-      const key = texture + '|' + look;
-      if (!this.buckets.has(key)) this.buckets.set(key, { texture, look, pos: [], uv: [], col: [], idx: [], cells: [] });
+    bucket(texture, look, layer) {
+      const key = texture + '|' + look + '|' + layer;
+      if (!this.buckets.has(key)) this.buckets.set(key, { texture, look, layer, pos: [], uv: [], col: [], idx: [], cells: [] });
       return this.buckets.get(key);
     }
-    quad(texture, look, corners, uvs, color, cell) {
-      const b = this.bucket(texture, look), base = b.pos.length / 3;
+    quad(texture, look, corners, uvs, color, cell, layer = 0) {
+      const b = this.bucket(texture, look, layer), base = b.pos.length / 3;
       const e1 = corners[1].clone().sub(corners[0]), e2 = corners[2].clone().sub(corners[0]);
       const normal = e1.cross(e2).normalize(), shade = color.shade === false ? 1 : shadeOf(normal);
       for (let i = 0; i < 4; i++) {
@@ -325,7 +346,10 @@
       const model = M.models[id]; if (!model) return;
       const rotate = variantMatrix(variant || {}), matrix = place.clone().multiply(rotate);
       const normalMatrix = new T.Matrix3().getNormalMatrix(rotate);
+      // Faces that share a plane, such as the energy over the body of a battery cell, are drawn in the model's order.
+      const drawn = new Map();
       for (const element of model.el) {
+        const box = [element.from, element.to, JSON.stringify(element.rot)].join('|');
         const from = element.from.map(v => v / 16), to = element.to.map(v => v / 16);
         let elementMatrix = null;
         if (element.rot) {
@@ -338,6 +362,7 @@
           elementMatrix = new T.Matrix4().makeTranslation(o[0], o[1], o[2]).multiply(r).multiply(new T.Matrix4().makeTranslation(-o[0], -o[1], -o[2]));
         }
         for (const [face, data] of Object.entries(element.faces)) {
+          const layer = drawn.get(face + box) || 0; drawn.set(face + box, layer + 1);
           if (options.skip && options.skip(face, data)) continue;
           const clamp = options.clampFluid && options.clampFluid(data.t);
           if (data.c && options.cull) {
@@ -357,7 +382,7 @@
           });
           const [u0, v0, u1, v1] = data.uv.map(v => v / 16), shift = (data.r || 0) / 90;
           const uvs = [0, 1, 2, 3].map(i => { const j = (i + shift) % 4; return [j === 0 || j === 1 ? u0 : u1, 1 - (j === 0 || j === 3 ? v0 : v1)]; });
-          this.quad(data.t, options.look || '', corners, uvs, { r: 1, g: 1, b: 1, a: 1, shade: element.noshade ? false : true }, options.cell);
+          this.quad(data.t, options.look || '', corners, uvs, { r: 1, g: 1, b: 1, a: 1, shade: element.noshade ? false : true }, options.cell, layer);
         }
       }
     }
@@ -368,7 +393,8 @@
         g.setAttribute('position', new T.Float32BufferAttribute(b.pos, 3)); g.setAttribute('uv', new T.Float32BufferAttribute(b.uv, 2));
         g.setAttribute('color', new T.Float32BufferAttribute(b.col, 4)); g.setIndex(b.idx);
         const mesh = new T.Mesh(g, this.materialFor(b.texture, b.look));
-        mesh.userData.look = b.look; mesh.renderOrder = b.look === 'fade' || b.look === 'patchfade' || b.look === 'steam' ? 3 : M.textures[b.texture]?.m === 2 ? 2 : 0;
+        mesh.userData.look = b.look; mesh.renderOrder = b.look === 'fade' || b.look === 'patchfade' || b.look === 'steam' ? 3 : b.look === 'vapor' ? 1 : M.textures[b.texture]?.m === 2 ? 2 : 0;
+        mesh.renderOrder += b.layer * .1;
         out.push(mesh);
       }
       return out;
@@ -443,8 +469,9 @@
 
   // ------------------------------------------------------------ the scene
 
-  function view(root, plant, payload) {
-    const canvasHost = root.querySelector('.plant-canvas');
+  /** ``embedded``: inside a guide chapter, closer to the model and leaving the mouse wheel to the page until the model is used. */
+  function view(root, plant, payload, { embedded = false } = {}) {
+    const canvasHost = root.querySelector('.plant-canvas'), part = name => root.querySelector(`[data-plant="${name}"]`);
     const renderer = new T.WebGLRenderer({ antialias: true, alpha: true });
     renderer.setPixelRatio(Math.min(devicePixelRatio || 1, 2));
     // Textures and shading multiply raw colour values, as the game does.
@@ -477,11 +504,13 @@
       const mode = M.textures[id]?.m ?? 0, map = texture(id);
       const material = new T.MeshBasicMaterial({ map, vertexColors: true, side: T.FrontSide });
       if (look === 'fade' || look === 'patchfade') { material.transparent = true; material.depthWrite = false; material.opacity = .16; }
-      else if (mode === 2 || look === 'fluid' || look === 'steam') { material.transparent = true; material.depthWrite = look === 'fluid' && mode !== 2; }
+      // Fluids as FluidBoxRenderer draws them: opaque, unless the tint itself is translucent (steam). Every one of them
+      // hides what is behind it, so no surface at the back shows over one in front.
+      else if (look === 'fluid') material.alphaTest = .1;
+      else if (mode === 2 || look === 'vapor' || look === 'steam') { material.transparent = true; material.depthWrite = look !== 'steam'; }
       else if (mode === 1) material.alphaTest = .5;
       // Liquids are drawn a little behind any block face that shares their plane, so the two never flicker.
       if (/\/fluid\/|heated\/|water_still/.test(id)) { material.polygonOffset = true; material.polygonOffsetFactor = 1; material.polygonOffsetUnits = 4; }
-      if (look === 'steam') material.depthWrite = false;
       if (look.startsWith('patch')) { material.polygonOffset = true; material.polygonOffsetFactor = -1; material.polygonOffsetUnits = -1; if (look === 'patch') material.alphaTest = .5; }
       materialCache.set(key, material); return material;
     }
@@ -517,8 +546,9 @@
     }
     const blockAtPos = (x, y, z) => blockAt(cells.get(key(x, y, z)));
 
-    let machineFilter = -1, layer = 0;
+    let machineFilter = -1, layer = 0, solo = null;
     function visible(cell) {
+      if (solo && blockAt(cell) !== solo) return false;
       if (machineFilter >= 0 && cell.machine !== machineFilter) return false;
       if (layer > 0 && cell.wy !== layer - 1) return false;
       if (casingMode === 'hidden' && layer === 0 && (CASINGS.has(blockAt(cell)) || GLASS.has(blockAt(cell))) && isShell(cell)) return false;
@@ -538,7 +568,7 @@
         const [w, h, d] = machineOf(cell).size;
         if (whole) Object.assign(p, { assembled: true, x_axis: axisPosition(cell.x, w), y_axis: axisPosition(cell.y, h), z_axis: axisPosition(cell.z, d) });
         else p.assembled = false;
-      } else if (GLASS.has(block) || block === BRR + 'reactor_manifold') {
+      } else if (GLASS.has(block) || block === BRR + 'reactor_manifold' || block === BRR + 'battery_cell') {
         for (const [dir, dx, dy, dz] of DIRS) {
           const name = { down: 'bottom', up: 'top' }[dir] || dir;
           const other = blockAtPos(cell.wx + dx, cell.wy + dy, cell.wz + dz);
@@ -547,6 +577,7 @@
           const connected = other === block;
           p[name + '_connected'] = whole && connected && cells.get(key(cell.wx + dx, cell.wy + dy, cell.wz + dz)).machine === cell.machine;
         }
+        if (block === BRR + 'battery_cell') p.assembled = p.charged = whole;
       } else if (block === BRR + 'reactor_fuel_rod') {
         const r = machineOf(cell), height = r.size[1] - 2, rod = height * 16;
         const fuel = Math.round(rod * FILL.fuel), waste = Math.round(rod * FILL.waste), level = cell.y - 1;
@@ -558,7 +589,7 @@
           const [circuit, way] = cell.state.includes(',') ? cell.state.split(',') : [null, cell.state];
           p.portdirection = way; p.port_direction = way === 'inlet'; p.condenser = circuit === 'hot';
         }
-        p.reactoractivity = 'active'; p.turbinestate = 'active'; p.connectionstate = 'connected';
+        p.reactoractivity = 'active'; p.turbinestate = 'active'; p.batterystate = 'active'; p.connectionstate = 'connected';
       }
       return p;
     }
@@ -620,12 +651,15 @@
           if (!(mask & (1 << corner))) continue;
           const isRight = (corner & 1) !== 0, bottom = (corner & 2) !== 0;
           const u = isRight ? 13 : 0, sv = bottom ? 13 : 2, su = isRight ? 13 : 2, ou = isRight ? 14 : 0, ov = bottom ? 14 : 0;
+          const mu = isRight ? 14 : 1, mv = bottom ? 14 : 1, eu = isRight ? 15 : 0, ev = bottom ? 15 : 0;
           const horizontal = prefix + (bottom ? 'tlr' : 'blr'), vertical = prefix + (isRight ? 'tbl' : 'tbr');
           const piece = (sprite, u0, v0, u1, v1) => {
             const corners = [[u0, v0], [u0, v1], [u1, v1], [u1, v0]].map(([a, b]) => new T.Vector3(...facePoint(face, a, b)).applyMatrix4(place));
             builder.quad(sprite, look, corners, [[u0, v0], [u0, v1], [u1, v1], [u1, v0]].map(([a, b]) => [a / 16, 1 - b / 16]), { r: 1, g: 1, b: 1, a: 1 }, cell);
           };
-          piece(horizontal, u, sv, u + 3, sv + 1); piece(horizontal, ou, ov, ou + 2, ov + 2); piece(vertical, su, ov, su + 1, ov + 2);
+          // Disjoint pieces, so every ring of the border turns 90 degrees instead of running past the corner.
+          piece(horizontal, u, sv, u + 3, sv + 1); piece(vertical, su, ov, su + 1, ov + 2);
+          piece(horizontal, ou, mv, ou + 2, mv + 1); piece(vertical, mu, ev, mu + 1, ev + 1); piece(horizontal, eu, ev, eu + 1, ev + 1);
         }
       }
     }
@@ -645,7 +679,7 @@
             point[(face.axis + 2) % 3] = order >= 2 ? face.v1 : face.v0; return point;
           };
           const points = [0, 1, 2, 3].map(corner);
-          builder.quad(fluid.t, 'fluid', points.map(p => new T.Vector3(...p).applyMatrix4(place)),
+          builder.quad(fluid.t, color.a < 1 ? 'vapor' : 'fluid', points.map(p => new T.Vector3(...p).applyMatrix4(place)),
             points.map(p => [p[(face.axis + 1) % 3], p[(face.axis + 2) % 3]]), color, cell);
         }
       }
@@ -658,7 +692,7 @@
         let hidden = 0;
         if (index > 0 && bottom <= EPS) hidden |= faceMask('down');
         if (index + 1 < height && top >= 1 - EPS) hidden |= faceMask('up');
-        const inset = 1 / 16;
+        const inset = .5 / 16;
         // A visible surface on the block boundary would fight with the casing face there: keep it one pixel inside.
         const low = bottom <= EPS && !(hidden & faceMask('down')) ? 1 / 16 : bottom;
         const high = top >= 1 - EPS && !(hidden & faceMask('up')) ? 15 / 16 : top;
@@ -703,6 +737,57 @@
           }
           paths.set(step.cell, volumes);
         });
+      }
+    }
+
+    // Live terminal screens (TerminalScreens): background, gauges in screen pixels and the LED, lit in every direction.
+    let terminalRotor = null;
+    function terminalScreen(builder, cell, block, place) {
+      const folder = BRR + 'block/' + TERMINALS[block] + '/terminal/', machine = machineOf(cell), rpm = payload.res?.[4] || 0;
+      const matrix = place.clone().multiply(variantMatrix(stateModels(block, props(cell, block, true))[0]));
+      const face = (name, corners, [u0, v0, u1, v1], light) => builder.quad(folder + name, 'screen', corners.map(p => new T.Vector3(...p).divideScalar(16).applyMatrix4(matrix)),
+        [[u0, v0], [u0, v1], [u1, v1], [u1, v0]].map(([u, v]) => [u / 32, 1 - v / 32]), { r: light, g: light, b: light, a: 1, shade: false }, cell);
+      const area = (name, x, y, w, h, u, v, z) => {
+        const x0 = 13 - (x + w) / 2, x1 = 13 - x / 2, y0 = 13 - (y + h) / 2, y1 = 13 - y / 2;
+        face(name, [[x1, y1, z], [x1, y0, z], [x0, y0, z], [x0, y1, z]], [u, v, u + w, v + h], 1);
+      };
+      // A gauge is empty or full only at its limits; anything between shows at least one pixel of each.
+      const gauge = ([x, y, w, h, litU, litV, emptyU, emptyV], share) => {
+        const across = w > h, length = across ? w : h;
+        const lit = share >= 1 ? length : share <= 0 ? 0 : Math.min(length - 1, Math.max(1, Math.trunc(share * length))), empty = length - lit;
+        if (across) {
+          if (lit) area('gauges', x, y, lit, h, litU, litV, GAUGE_Z);
+          if (empty) area('gauges', x + lit, y, empty, h, emptyU + lit, emptyV, GAUGE_Z);
+        } else {
+          if (empty) area('gauges', x, y, w, empty, emptyU, emptyV, GAUGE_Z);
+          if (lit) area('gauges', x, y + empty, w, lit, litU, litV + empty, GAUGE_Z);
+        }
+      };
+      const liquid = machine.layout.ports.length > 0, background = machine.kind === 'reactor' ? liquid ? 'active_liquid' : 'active_solid' : 'active';
+      area(background, 0, 0, 20, 14, 0, 0, .78);
+      const [x0, y0, z0, x1, y1, z1] = [3.5, 3.25, 0, 4.5, 4.25, .25], led = [0, 16, 2, 18];
+      face(background, [[x1, y1, z0], [x1, y0, z0], [x0, y0, z0], [x0, y1, z0]], led, 1);
+      face(background, [[x1, y1, z1], [x1, y0, z1], [x1, y0, z0], [x1, y1, z0]], led, 166 / 255);
+      face(background, [[x0, y1, z0], [x0, y0, z0], [x0, y0, z1], [x0, y1, z1]], led, 166 / 255);
+      face(background, [[x0, y1, z0], [x0, y1, z1], [x1, y1, z1], [x1, y1, z0]], led, 217 / 255);
+      face(background, [[x0, y0, z1], [x0, y0, z0], [x1, y0, z0], [x1, y0, z1]], led, 128 / 255);
+      if (machine.kind === 'reactor') {
+        gauge([2, 2, 5, 7, 0, 0, 16, 0], FILL.fuel);
+        const waste = Math.max(1, Math.trunc(FILL.waste * 7));
+        area('gauges', 2, 9 - waste, 5, waste, 8, 7 - waste, GAUGE_Z - .06);
+        gauge([1, 11, 18, 2, 0, 20, 0, 24], 1 - (payload.r?.[5] || 0) / 100);
+        if (liquid) { gauge([17, 1, 2, 9, 16, 8, 20, 8], FILL.hot); gauge([10, 1, 2, 9, 16, 8, 20, 8], FILL.cold); } else gauge([17, 1, 2, 9, 18, 8, 20, 8], .5);
+      } else if (machine.kind === 'exchanger') {
+        gauge([1, 1, 6, 3, 0, 0, 0, 6], FILL.input); gauge([13, 1, 6, 3, 6, 0, 6, 6], FILL.output);
+        gauge([1, 6, 6, 3, 12, 0, 12, 6], FILL.input); gauge([13, 6, 6, 3, 18, 0, 18, 6], FILL.output);
+        gauge([1, 11, 18, 2, 0, 3, 0, 9], 1);
+      } else if (machine.kind === 'turbine') {
+        area('rotor', 2, 2, 6, 6, 0, 0, GAUGE_Z);
+        terminalRotor = { map: texture(folder + 'rotor'), ticks: Math.min(20, Math.max(3, Math.trunc(72 / Math.min(32, Math.max(1, Math.round(rpm / 100)))))) };
+        gauge([11, 1, 2, 9, 0, 0, 24, 9], rpm / 2200); gauge([14, 1, 2, 9, 2, 0, 26, 9], .5); gauge([17, 1, 2, 9, 4, 0, 28, 9], .5);
+        gauge([1, 11, 18, 2, 6, 0, 0, 18], .5);
+      } else {
+        gauge([2, 3, 4, 9, 0, 0, 16, 0], .9); gauge([9, 1, 2, 9, 4, 0, 20, 0], .6); gauge([17, 1, 2, 9, 6, 0, 22, 0], .6);
       }
     }
 
@@ -769,7 +854,7 @@
       edges.position.set(p[0] + offset[0] + .5, p[1] + offset[1] + .5, p[2] + offset[2] + .5); edges.userData = { y: p[1] + offset[1], machine: machineIndex }; ports.add(edges);
     }));
 
-    function rebuild() {
+    function rebuild(list = true) {
       for (const mesh of meshes) { mesh.parent.remove(mesh); mesh.traverse(o => { if (o.isMesh) o.geometry.dispose(); }); }
       meshes = []; spinGroups.length = 0;
       const whole = layer === 0, builder = new Builder(materialFor);
@@ -815,16 +900,17 @@
           for (const variant of stateModels(block, p)) builder.model(variant.model, variant, place, { look, cull, skip, cell, clampFluid });
         } else {
           for (const variant of stateModels(block, props(cell, block, whole))) builder.model(variant.model, variant, place, { look, cull, cell });
+          if (whole && TERMINALS[block]) terminalScreen(builder, cell, block, place);
           if (GLASS.has(block) && whole) glassCorners(builder, cell, block, place, cull, fade ? 'patchfade' : 'patch');
         }
         // A single layer shows only the blocks, empty, so they are easy to count.
         if (whole && block === BRR + 'reactor_manifold') fluidVolumes(builder, manifoldFluid(cell), place, cell);
         if (whole && paths.has(cell)) fluidVolumes(builder, paths.get(cell), place, cell);
       }
-      if (whole) for (const m of machines) if (m.kind === 'turbine' && (machineFilter < 0 || machineFilter === m.index)) steamFilms(builder, m);
+      if (whole && !solo) for (const m of machines) if (m.kind === 'turbine' && (machineFilter < 0 || machineFilter === m.index)) steamFilms(builder, m);
       for (const mesh of builder.meshes()) { world.add(mesh); meshes.push(mesh); }
       for (const r of rotors) {
-        if (machineFilter >= 0 && machineFilter !== r.machine) continue;
+        if (machineFilter >= 0 && machineFilter !== r.machine || solo && !ROTOR.has(solo)) continue;
         const parts = new Builder(materialFor); rotor(parts, r);
         // pose = T(bearing) * Rz(180) about the centre * Ry(angle) about the centre * parts
         const fixed = new T.Group(); fixed.position.set(r.bearing[0] + .5, r.bearing[1] + .5, r.bearing[2] + .5); fixed.rotation.z = Math.PI;
@@ -832,23 +918,25 @@
         for (const mesh of parts.meshes()) { mesh.position.set(-.5, -.5, -.5); spin.add(mesh); }
         world.add(fixed); meshes.push(fixed); spinGroups.push(spin);
       }
-      ports.children.forEach(edge => { edge.visible = (layer === 0 || edge.userData.y === layer - 1) && (machineFilter < 0 || edge.userData.machine === machineFilter); });
-      materials(counts);
+      ports.children.forEach(edge => { edge.visible = !solo && (layer === 0 || edge.userData.y === layer - 1) && (machineFilter < 0 || edge.userData.machine === machineFilter); });
+      if (list) materials(part('materials'), counts);
     }
 
     // ------------------------------------------------------------ camera and controls
-    const overview = Math.max(size.x, size.y, size.z) * 1.9 + 8;
+    const overview = embedded ? size.length() * 1.7 : Math.max(size.x, size.y, size.z) * 1.9 + 8;
     let theta = -2.4, phi = 1.0, radius = overview;
     const target = new T.Vector3();
     function moveCamera() {
       phi = Math.min(Math.PI - .05, Math.max(.05, phi)); radius = Math.min(600, Math.max(3, radius));
+      // The near plane follows the plant, so the thin layers of a terminal screen never flicker from afar.
+      camera.near = Math.max(.1, (radius - size.length() / 2 - target.length()) * .5); camera.updateProjectionMatrix();
       camera.position.set(target.x + radius * Math.sin(phi) * Math.cos(theta), target.y + radius * Math.cos(phi), target.z + radius * Math.sin(phi) * Math.sin(theta));
       camera.lookAt(target);
     }
     function resize() { const w = canvasHost.clientWidth, h = canvasHost.clientHeight; renderer.setSize(w, h, false); camera.aspect = w / Math.max(1, h); camera.updateProjectionMatrix(); }
     // Starts paused when the visitor asked the system to reduce motion; the Play button still works.
     let last = performance.now(), angle = 0, clock = 0, playing = !matchMedia('(prefers-reduced-motion: reduce)').matches;
-    renderer.setAnimationLoop(now => {
+    function draw(now) {
       const seconds = Math.min(.25, (now - last) / 1000); last = now;
       const ticks = now / 50;
       if (playing) {
@@ -860,12 +948,29 @@
         }
         const steam = textures.get(BRR + 'effect/turbine_steam');
         if (steam) steam.offset.y = 1 - (Math.floor(clock / 4) % 64 + 1) / 64;
+        if (terminalRotor) {
+          const frame = Math.floor(clock / terminalRotor.ticks) % 6;
+          terminalRotor.map.offset.set(frame % 4 * .25, -Math.trunc(frame / 4) * .25);
+        }
         // The rotor turns only in the assembled view; a single layer shows each blade at rest.
         if (layer === 0) angle = (angle + (spinGroups[0]?.userData.rpm || 0) / 10 * seconds / 60 * 360) % 360;
       }
       for (const spin of spinGroups) spin.rotation.y = layer === 0 ? angle * DEG : 0;
-      renderer.render(scene, camera);
-    });
+      sortVapor(); renderer.render(scene, camera);
+    }
+    /** Translucent fluid surfaces blend from the farthest to the nearest; sorted again only when the camera moves. */
+    let sortedFrom = '';
+    function sortVapor() {
+      const vapors = meshes.filter(m => m.userData.look === 'vapor'); if (!vapors.length) return;
+      const eye = camera.position.clone().sub(world.position), from = eye.toArray().map(v => v.toFixed(3)) + '|' + vapors.map(m => m.id); if (from === sortedFrom) return;
+      sortedFrom = from;
+      for (const { geometry } of vapors) {
+        const p = geometry.attributes.position.array, index = geometry.index, quads = [];
+        for (let i = 0; i < p.length; i += 12) quads.push([i / 3, ((p[i] + p[i + 6]) / 2 - eye.x) ** 2 + ((p[i + 1] + p[i + 7]) / 2 - eye.y) ** 2 + ((p[i + 2] + p[i + 8]) / 2 - eye.z) ** 2]);
+        quads.sort((a, b) => b[1] - a[1]);
+        index.array.set(quads.flatMap(([i]) => [i, i + 1, i + 2, i, i + 2, i + 3])); index.needsUpdate = true;
+      }
+    }
     const canvas = renderer.domElement, pointers = new Map(); let distance = 0, moved = 0;
     canvas.addEventListener('pointerdown', e => { pointers.set(e.pointerId, { x: e.clientX, y: e.clientY, button: e.button }); canvas.setPointerCapture(e.pointerId); distance = 0; moved = 0; });
     canvas.addEventListener('pointermove', e => {
@@ -901,10 +1006,15 @@
     }
     canvas.addEventListener('pointerup', release); canvas.addEventListener('pointercancel', release);
     canvas.addEventListener('contextmenu', e => e.preventDefault());
-    canvas.addEventListener('wheel', e => { e.preventDefault(); radius *= Math.exp(Math.max(-120, Math.min(120, e.deltaY)) * .0015); moveCamera(); }, { passive: false });
+    let wheelZoom = !embedded;
+    if (embedded) {
+      canvas.addEventListener('pointerdown', () => { wheelZoom = true; });
+      canvas.addEventListener('pointerleave', () => { if (!pointers.size) wheelZoom = false; });
+    }
+    canvas.addEventListener('wheel', e => { if (!wheelZoom) return; e.preventDefault(); radius *= Math.exp(Math.max(-120, Math.min(120, e.deltaY)) * .0015); moveCamera(); }, { passive: false });
 
-    const machineBar = root.querySelector('#plant-machines'), layerInput = root.querySelector('#plant-layer'), layerLabel = root.querySelector('#plant-layer-label');
-    const buttons = [{ label: t('brr.machine.all'), index: -1 }, ...plant.machines.map((m, index) => ({ label: t('brr.machine.' + m.layout.kind), index }))];
+    const machineBar = part('machines'), layerInput = part('layer'), layerLabel = part('layer-label');
+    const buttons = !machineBar ? [] : [{ label: t('brr.machine.all'), index: -1 }, ...plant.machines.map((m, index) => ({ label: t('brr.machine.' + m.layout.kind), index }))];
     for (const item of buttons) {
       const button = document.createElement('button'); button.type = 'button'; button.textContent = item.label; button.setAttribute('aria-pressed', String(item.index === -1));
       button.addEventListener('click', () => {
@@ -931,7 +1041,13 @@
       glassWalls = button.dataset.walls === 'glass'; switched.clear();
       root.querySelectorAll('[data-walls]').forEach(b => b.setAttribute('aria-pressed', String(b === button))); rebuild();
     }));
-    const play = root.querySelector('#plant-animation');
+    // As in the book: pointing at a part of the list shows it alone.
+    if (embedded) {
+      const show = block => { if (block !== solo) { solo = block; rebuild(false); } };
+      part('materials').addEventListener('pointerover', e => show(e.pointerType === 'touch' ? null : e.target.closest('li')?.dataset.block || null));
+      part('materials').addEventListener('pointerleave', () => show(null));
+    }
+    const play = part('animation');
     const showPlay = () => {
       play.setAttribute('aria-pressed', String(playing));
       play.querySelector('span').textContent = playing ? '❚❚' : '▶';
@@ -939,11 +1055,21 @@
     };
     play.addEventListener('click', () => { playing = !playing; showPlay(); });
     showPlay();
-    new ResizeObserver(resize).observe(canvasHost);
+    const sized = new ResizeObserver(resize); sized.observe(canvasHost);
+    // Off-screen viewers stop drawing (a guide chapter may hold three of them).
+    const seen = new IntersectionObserver(entries => { last = performance.now(); renderer.setAnimationLoop(entries.at(-1).isIntersecting ? draw : null); });
+    seen.observe(canvasHost);
     showLayer(); resize(); moveCamera();
+    return { dispose() {
+      sized.disconnect(); seen.disconnect(); renderer.setAnimationLoop(null);
+      for (const mesh of meshes) mesh.traverse(o => { if (o.isMesh) o.geometry.dispose(); });
+      for (const material of materialCache.values()) material.dispose();
+      for (const map of textures.values()) map.dispose();
+      renderer.dispose(); renderer.forceContextLoss(); canvas.remove();
+    } };
   }
 
+  // The guide mounts single machines in its own page: mount(root, plant, payload) returns { dispose }.
+  api.mount = view;
   addEventListener('DOMContentLoaded', start);
-  // Another build pasted in the same tab: start over with the new link.
-  addEventListener('hashchange', () => location.reload());
 })();

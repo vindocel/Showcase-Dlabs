@@ -359,7 +359,8 @@ test('mod menus put Flux first and preserve the locale and selected page',()=>{
   assert.match(panel.children[1].href,/dfm\.html\?lang=pt$/);
   assert.match(panel.children[2].href,/brr\.html\?lang=pt$/);
   const guideLinks=guides.children[1].children;
-  assert.deepEqual(guideLinks.map(link=>link.textContent),['Dimensional Flux','Dimensional Flux Miner']);
+  assert.deepEqual(guideLinks.map(link=>link.textContent),['Dimensional Flux','Dimensional Flux Miner','Bigger Reactors Rework']);
+  assert.match(guideLinks[2].href,/brr-guia\.html\?lang=pt$/);
   assert.match(guideLinks[0].href,/df-guia\.html\?lang=pt$/);
   assert.match(guideLinks[1].href,/dfm-guia\.html\?lang=pt$/);
   explore.emit('pointerleave',{pointerType:'mouse'});assert.equal(panel.hidden,true);

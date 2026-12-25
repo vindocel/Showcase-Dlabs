@@ -42,6 +42,8 @@ As tabelas mostram os valores padrão do mod. Configurações do servidor, datap
 
 `brr.html` é a página inicial do Bigger Reactors Rework, por enquanto em construção, com um reator sendo montado bloco a bloco. Ela aparece em "Explore os mods".
 
+`brr-guia.html` reúne os 6 capítulos do guia do mod, com busca, receitas, os processos do Processador Industrial, tabelas com os valores padrão e 6 modelos em 3D. Os dados ficam em `bigger-reactors-guide-data.js`; os modelos são desenhados pelo mesmo visualizador da montagem (`brr-structures.js` e `brr-plant.js`) e só são baixados quando aparecem na tela. A calculadora do livro não está no guia: ela é um recurso do Dimensional Bot, no Discord.
+
 ## Montagem do Bigger Reactors Rework
 
 `montagem-bigger-reactors.html` não aparece nos menus. Ela abre pelo link que o bot do servidor gera para cada cálculo de usina e mostra o reator, o trocador de calor e a turbina em 3D com os modelos e as texturas do jogo, líquidos animados e o rotor girando, com camadas, vidro por bloco, filtro por máquina, portas destacadas, resumo e lista de materiais. A montagem vai na parte do link depois do `#`, que o navegador não envia ao servidor: nada é registrado nem guardado.

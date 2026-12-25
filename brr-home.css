@@ -15,9 +15,9 @@
 .brr-face.back{transform:rotateY(180deg) translateZ(calc(var(--s) / 2));filter:brightness(.8)}
 .brr-face.right{transform:rotateY(90deg) translateZ(calc(var(--s) / 2));filter:brightness(.6)}
 .brr-face.left{transform:rotateY(-90deg) translateZ(calc(var(--s) / 2));filter:brightness(.6)}
-/* Animated terminal: 11 frames of 12 game ticks each, as in the game. */
-.brr-face.terminal{background-size:100% 1100%;animation:brr-terminal 6.6s steps(11) infinite}
-@keyframes brr-terminal{from{background-position:0 0}to{background-position:0 110%}}
+/* Animated terminal: 12 frames of 6 game ticks each, as in the game. */
+.brr-face.terminal{background-size:100% 1200%;animation:brr-terminal 3.6s steps(12) infinite}
+@keyframes brr-terminal{from{background-position:0 0}to{background-position:0 109.0909%}}
 /* Two whole casing blocks drop, one after the other, into the corners outlined on the stack; then both fade and the
    build starts over. Opacity is animated on the faces: on the cube itself it would flatten the 3D block. */
 /* The outline is a hair larger than the block, so it stays on top of it, just as thick, after the block lands. */

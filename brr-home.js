@@ -29,7 +29,7 @@
     for (const face of ['top', 'front', 'back', 'left', 'right']) {
       const el = document.createElement('div'); el.className = 'brr-face ' + face;
       // The terminal screen faces the front of the build, like a placed reactor terminal.
-      if (face === 'front' && data.front === 'terminal') { el.classList.add('terminal'); el.style.backgroundImage = tex('reactor_terminal'); }
+      if (face === 'front' && data.front === 'terminal') { el.classList.add('terminal'); el.style.backgroundImage = 'url(images/brr-home/reactor_terminal.png?v=2)'; }
       else if (face === 'front' && data.front) el.style.backgroundImage = data.front;
       block.append(el);
     }

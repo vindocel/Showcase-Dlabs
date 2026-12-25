@@ -10,7 +10,7 @@
     { id: 'flux', name: 'Dimensional Flux', home: './', guide: 'df-guia.html', icon: 'branding/dimensional-flux-symbol.svg?v=2' },
     { id: 'miner', name: 'Dimensional Flux Miner', home: 'dfm.html', guide: 'dfm-guia.html', icon: 'favicon.svg' },
     // The Bigger Reactors Rework page is under construction and has no guide yet.
-    { id: 'brr', name: 'Bigger Reactors Rework', home: 'brr.html', guide: null, icon: 'branding/bigger-reactors-rework-symbol.svg?v=3' }
+    { id: 'brr', name: 'Bigger Reactors Rework', home: 'brr.html', guide: 'brr-guia.html', icon: 'branding/bigger-reactors-rework-symbol.svg?v=3' }
   ];
   // A drawn chevron: the ⌄ character sat below the text baseline and read as a letter v.
   const CHEVRON = '<svg viewBox="0 0 12 12" width="10" height="10" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M2.5 4.5 6 8l3.5-3.5"/></svg>';
